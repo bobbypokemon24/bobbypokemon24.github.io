@@ -25,6 +25,7 @@
     this.roundsTotal = opts.roundsTotal || DEFAULT_ROUNDS;
     this.roundsDone = 0;
     this.pid = null;
+    this.exploitVerdict = null;
     this.lastStage = 'Preparing page';
     this.lastRound = -1;
     this.records = [];
@@ -68,6 +69,18 @@
       var section = match[1].trim().toLowerCase();
       this.diag[section] = parseFields(match[2]);
       if (section === 'write checks' || section === 'kernel') this.lastStage = 'Reviewing verification evidence';
+    }
+    // The loader prefixes every unsuccessful userland verdict with [-].
+    // Its INCONCLUSIVE_* codes mean a prerequisite could not be established,
+    // not that the Debug Settings kernel payload was attempted and failed.
+    match = line.match(/^\[-\]\s+verdict:\s*([A-Za-z][A-Za-z0-9_]*)(?:\|.*)?$/);
+    if (match) {
+      this.exploitVerdict = match[1];
+      if (/^INCONCLUSIVE_/.test(this.exploitVerdict)) {
+        this.lastStage = 'WebKit preparation ended inconclusive';
+        unique(this.warnings, 'WebKit userland verdict: ' + this.exploitVerdict);
+        return;
+      }
     }
     if (/^\[-\]\s/.test(line) || /(?:\bSTAGE_(?:ERROR|FAIL)\b|\bPOC_ERR\b|\bINCONCLUSIVE_TIMEOUT\b|Failed to load script|Timeout loading script)/.test(line)) {
       unique(this.errors, line.slice(0, 220));
@@ -160,12 +173,15 @@
     var failFlag = cond.fail === 'cond' || (finalSeen && final.ready === '0') ||
       (finalSeen && kernel.verifyOk === '0') || (write.verifyOk === '0' && finalSeen);
     var terminalError = this.errors.length > 0;
+    var userlandInconclusive = !!this.exploitVerdict && /^INCONCLUSIVE_/.test(this.exploitVerdict);
+    var pointerRangeInconclusive = this.exploitVerdict === 'INCONCLUSIVE_THENABLE_TABLE_RANGE';
     // Probe757 is an ELF loader, not the P722 Debug Settings write test.
     // No static web page can independently confirm the downstream TCP/HEN state.
     if (this.payload === 'payload.probe757.js') {
-      var code757 = terminalError ? 'failed' : complete ? 'partial' :
+      var code757 = terminalError ? 'failed' : userlandInconclusive ? 'inconclusive' : complete ? 'partial' :
         stopped || idle >= 30000 ? 'inconclusive' : this.roundsDone ? 'running' : 'idle';
       var title757 = terminalError ? 'Failed · execution error' :
+        userlandInconclusive ? 'Inconclusive · WebKit preparation' :
         complete ? 'Partial Completion · loader not verified' :
         code757 === 'inconclusive' ? 'Inconclusive · missing loader evidence' :
         this.roundsDone ? 'Executing probe757 · not verified' : 'Waiting for probe757 output';
@@ -218,6 +234,11 @@
       else missing757.push('Toolbox has not been checked on the PS5');
       missing757.push('GitHub Pages cannot independently confirm TCP, payload transmission, or console runtime');
       if (observed.toolbox==='unknown' && this.menu==='unchecked') missing757.push('Home overlay and Toolbox not yet checked on-console');
+      if (userlandInconclusive) {
+        ev757.push('WebKit reported ' + this.exploitVerdict + '; no TCP or ELF loading was proven');
+        causes757.push(pointerRangeInconclusive ? 'The early FontFace thenable stage read a candidate table pointer outside the expected address range.' : 'Early WebKit setup ended without verified userland access.');
+        next757.unshift('Compare with the preserved classic launcher to check whether the dashboard layout affects early browser heap behavior.');
+      }
       if (terminalError) causes757.push('Explicit execution error in console');
       if (stopped) causes757.push(complete ? 'No new launcher output after PID; TCP and HEN stages remain unverified.' : 'No launcher output for at least 30 seconds; execution may be stalled.');
       if (this.resourceChecks.some(function (r) { return r.ok === false; })) causes757.push('At least one local asset check failed');
@@ -234,14 +255,15 @@
         verifiedWrite:false,isLoader:true,stageEvidence:stageEvidence,
         support:{importedLines:this.support.importedLines,markers:Object.assign({},this.support.markers),
           excerpts:this.support.excerpts.slice(),warnings:this.support.warnings.slice()},
-        observations:Object.assign({},this.observations) };
+        observations:Object.assign({},this.observations),exploitVerdict:this.exploitVerdict };
     }
     var code = 'running', title = 'Executing · result not verified';
     // Do not report success when the kernel proof conflicts with any error,
     // failed prerequisite, or the user's observation of a missing menu.
-    var conflict = (writeProof && (failFlag || terminalError || this.menu === 'no')) ||
+    var conflict = (writeProof && (failFlag || terminalError || userlandInconclusive || this.menu === 'no')) ||
       (failFlag && this.menu === 'yes');
     if (conflict) { code = 'inconclusive'; title = 'Inconclusive · conflicting evidence'; }
+    else if (userlandInconclusive && !terminalError && !failFlag) { code = 'inconclusive'; title = 'Inconclusive · WebKit preparation'; }
     else if (writeProof && this.menu === 'yes') { code = 'confirmed'; title = 'Confirmed Success'; }
     else if (failFlag || terminalError) { code = 'failed'; title = 'Failed · verification did not pass'; }
     else if (complete) { code = 'partial'; title = 'Partial Completion'; }
@@ -249,6 +271,12 @@
     else if (this.roundsDone === 0 && !this.loading && idle < 30000) { code = 'idle'; title = 'Waiting for execution'; }
     else if (this.roundsDone === 0 && idle >= 30000) { code = 'inconclusive'; title = 'Inconclusive · no execution evidence'; }
     var evidence = [], missing = [], causes = [], next = [];
+    if (userlandInconclusive) {
+      evidence.push('WebKit returned ' + this.exploitVerdict + ' before successful userland execution');
+      causes.push(pointerRangeInconclusive ? 'The FontFace thenable stage found a candidate table pointer outside the expected range (0x1000000000–0x1002000000); its exact underlying cause is unknown.' : 'WebKit preparation ended inconclusive before the kernel payload could be verified.');
+      next.push('Compare with the preserved classic launcher (classic.html) to isolate potential dashboard layout/timing effects.');
+      next.push('Check whether the early WebKit verdict repeats; do not infer an exploit or firmware failure from one attempt.');
+    }
     if (this.roundsDone) evidence.push(this.roundsDone + '/' + this.roundsTotal + ' payload rounds observed');
     else missing.push('No payload round observed');
     if (complete) evidence.push('PID ' + this.pid + ' reported (userland liveness only)');
@@ -285,7 +313,8 @@
       evidence: evidence, missing: missing, causes: causes, next: next,
       errors: this.errors.slice(), warnings: this.warnings.slice(), diagnostics: this.diag,
       resources: this.resourceChecks.slice(), records: this.records.slice(), finalSeen: finalSeen,
-      verifiedWrite: writeProof,observations:Object.assign({},this.observations)
+      verifiedWrite: writeProof,observations:Object.assign({},this.observations),
+      exploitVerdict:this.exploitVerdict
     };
   };
   return { Model: Model, parseFields: parseFields, DEFAULT_ROUNDS: DEFAULT_ROUNDS, VERSION: '2.2.0' };
