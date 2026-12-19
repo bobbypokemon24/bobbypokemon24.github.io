@@ -204,7 +204,10 @@
       if (evidenceConflict && code757!=='failed') {
         code757='inconclusive'; title757='Inconclusive · conflicting HEN observations';
       }
-      if (!evidenceConflict && this.menu==='yes' && external.toolbox_online && external.daemon_online && external.util_online)
+      // External logs and manual checkboxes may enrich a partial report only.
+      // They must never overwrite a failed, running, or inconclusive verdict.
+      if (code757==='partial' && !evidenceConflict && this.menu==='yes' &&
+          external.toolbox_online && external.daemon_online && external.util_online)
         title757='Partial Completion · HEN activation reported (not independently verified)';
       if (this.roundsDone) ev757.push(this.roundsDone + '/' + this.roundsTotal + ' probe757 rounds observed');
       else missing757.push('No probe757 round output observed');
