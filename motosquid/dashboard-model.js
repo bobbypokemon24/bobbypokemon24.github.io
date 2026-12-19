@@ -76,8 +76,18 @@
   };
   Model.prototype.reportResource = function (path, ok, detail) {
     var item = { path: String(path), ok: ok === true, detail: String(detail || '') };
-    this.resourceChecks.push(item);
-    if (!item.ok) unique(this.warnings, 'Resource check failed: ' + item.path);
+    // A repeated audit replaces earlier results; a recovered 404 must not
+    // remain a permanent error after the resource becomes available.
+    for (var i=0;i<this.resourceChecks.length;i++) {
+      if (this.resourceChecks[i].path===item.path) {
+        this.resourceChecks[i]=item;
+        break;
+      }
+    }
+    if (i===this.resourceChecks.length) this.resourceChecks.push(item);
+    var warning='Resource check failed: '+item.path;
+    this.warnings=this.warnings.filter(function(w){return w!==warning;});
+    if (!item.ok) unique(this.warnings,warning);
     return item;
   };
   Model.prototype.setMenu = function (value) {
@@ -161,6 +171,7 @@
         { key:'userland', name:'Userland execution', state:complete?'observed':'unknown', source:'WebKit console' },
         { key:'tcp9021', name:'TCP 9021 availability', state:observed.tcp==='yes'?'reported':observed.tcp==='no'?'not-observed':'unknown', source:'User observation; browser cannot probe TCP' },
         { key:'delivery', name:'Source-rebuilt bootstrapper delivered', state:observed.delivery==='yes'?'reported':observed.delivery==='no'?'not-observed':'unknown', source:'User observation; GitHub Pages cannot send TCP' },
+        { key:'bootstrapper', name:'Bootstrapper step sequence (util → daemon → toolbox wait → done)', state:external.util&&external.daemon&&external.toolbox_wait&&external.boot_done?'log-reported':'unknown', source:'Imported external bootstrapper log; unverified' },
         { key:'util', name:'HEN utility startup', state:external.util_online?'log-reported':'unknown', source:'Pasted external logs; unverified' },
         { key:'daemon', name:'HEN daemon ready', state:external.daemon_online?'log-reported':'unknown', source:'Pasted external logs; unverified' },
         { key:'toolbox', name:'Toolbox online in ShellUI logs', state:external.toolbox_online?'log-reported':'unknown', source:'Pasted external logs; unverified' },
@@ -174,8 +185,8 @@
       else if (observed.delivery==='no') causes757.push('User reports bootstrapper was not delivered');
       else missing757.push('No independent bootstrapper delivery confirmation');
       if (external.util && external.daemon && external.toolbox_wait && external.boot_done)
-        ev757.push('Imported log contains source-rebuilt bootstrapper util → daemon → toolbox wait → done sequence');
-      else missing757.push('Complete bootstrapper startup sequence missing from imported logs');
+        ev757.push('Imported log contains bootstrapper util → daemon → toolbox wait → done markers (not independent proof of order or successful execution)');
+      else missing757.push('Complete bootstrapper startup marker set missing from imported logs');
       if (external.daemon_online && external.util_online && external.toolbox_online && external.control_9048)
         ev757.push('Imported daemon/util logs contain HEN startup, Toolbox, and control-port markers (unverified imported evidence)');
       else missing757.push('Daemon, utility, Toolbox, and 9048 markers incomplete');
