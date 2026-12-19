@@ -34,6 +34,9 @@
     this.diag = Object.create(null);
     this.menu = 'unchecked';
     this.loading = false;
+    // Device observations are user-reported; never classify as independent proof.
+    this.observations = { tcp:'unknown', delivery:'unknown', toolbox:'unknown', notification:'unknown' };
+    this.support = { importedLines:0, markers:Object.create(null), excerpts:[], warnings:[] };
   }
   Model.prototype.ingest = function (value, at) {
     var lines = String(value || '').split(/\r?\n/);
@@ -80,6 +83,52 @@
   Model.prototype.setMenu = function (value) {
     if (value === 'yes' || value === 'no' || value === 'unchecked') this.menu = value;
   };
+  Model.prototype.setObservation = function (key, value) {
+    if (Object.prototype.hasOwnProperty.call(this.observations, key) &&
+        (value === 'yes' || value === 'no' || value === 'unknown')) {
+      this.observations[key] = value;
+      if (key === 'toolbox') this.setMenu(value === 'unknown' ? 'unchecked' : value);
+    }
+  };
+  // Import text only: PS5 GitHub Pages has no socket access, no authenticated
+  // device connection, and cannot inspect the HEN runtime itself.
+  Model.prototype.ingestSupportLog = function (input) {
+    var raw = String(input || '').slice(0, 240000);
+    var lines = raw.split(/\r?\n/).slice(0, 4000);
+    var patterns = [
+      ['util', /boot step:\s*util\b/i],
+      ['daemon', /boot step:\s*daemon\b/i],
+      ['toolbox_wait', /boot step:\s*toolbox wait\b/i],
+      ['boot_done', /boot step:\s*done\b/i],
+      ['daemon_online', /starting AniketosHEN \(0x1400\)/i],
+      ['control_9048', /control_tcp:\s*listening on [^\s]*:9048\b/i],
+      ['toolbox_online', /Toolbox online for SceShellUI/i],
+      ['util_online', /starting AniketosHEN Utilities/i],
+      ['shellui_attached', /\[remote\]\s*ShellUI attached/i],
+      ['startup_thread', /StartUp thread created/i]
+    ];
+    var found = 0;
+    for (var i=0;i<lines.length;i++) {
+      var line = lines[i].slice(0, 800);
+      if (!line) continue;
+      this.support.importedLines++;
+      for (var j=0;j<patterns.length;j++) {
+        if (patterns[j][1].test(line)) {
+          this.support.markers[patterns[j][0]] = true; found++;
+          if (this.support.excerpts.length < 40) this.support.excerpts.push(line);
+        }
+      }
+      if (/\b(?:util|daemon) ready timeout\b|\bready timeout\b/i.test(line)) {
+        unique(this.support.warnings, 'Readiness timeout appears in imported log; the new source-rebuilt release normally reports none.');
+        if (this.support.excerpts.length < 40) this.support.excerpts.push(line);
+      }
+      if (/\b(?:panic|fatal|bootstrapper failed|failed to spawn)\b/i.test(line)) {
+        unique(this.support.warnings, 'A failure or crash marker appears in the imported log.');
+        if (this.support.excerpts.length < 40) this.support.excerpts.push(line);
+      }
+    }
+    return found;
+  };
   Model.prototype.get = function (now) {
     now = typeof now === 'number' ? now : Date.now();
     var elapsed = Math.max(0, now - this.startedAt);
@@ -103,6 +152,41 @@
         code757 === 'inconclusive' ? 'Inconclusive · missing loader evidence' :
         this.roundsDone ? 'Executing probe757 · not verified' : 'Waiting for probe757 output';
       var ev757 = [], missing757 = [], causes757 = [], next757 = [];
+      var external = this.support.markers, observed = this.observations;
+      var stageEvidence = [
+        { key:'userland', name:'Userland execution', state:complete?'observed':'unknown', source:'WebKit console' },
+        { key:'tcp9021', name:'TCP 9021 availability', state:observed.tcp==='yes'?'reported':observed.tcp==='no'?'not-observed':'unknown', source:'User observation; browser cannot probe TCP' },
+        { key:'delivery', name:'Source-rebuilt bootstrapper delivered', state:observed.delivery==='yes'?'reported':observed.delivery==='no'?'not-observed':'unknown', source:'User observation; GitHub Pages cannot send TCP' },
+        { key:'util', name:'HEN utility startup', state:external.util_online?'log-reported':'unknown', source:'Pasted external logs; unverified' },
+        { key:'daemon', name:'HEN daemon ready', state:external.daemon_online?'log-reported':'unknown', source:'Pasted external logs; unverified' },
+        { key:'toolbox', name:'Toolbox online in ShellUI logs', state:external.toolbox_online?'log-reported':'unknown', source:'Pasted external logs; unverified' },
+        { key:'control9048', name:'Control listener 9048', state:external.control_9048?'log-reported':'unknown', source:'Pasted external logs; unverified' },
+        { key:'screen', name:'Toolbox/Home overlay visible', state:this.menu==='yes'?'reported':this.menu==='no'?'not-observed':'unknown', source:'Direct user observation' }
+      ];
+      if (observed.tcp==='yes') ev757.push('User reports TCP 9021 reachable; not independently tested by this page');
+      else if (observed.tcp==='no') causes757.push('User reports that TCP 9021 is not reachable');
+      else missing757.push('TCP 9021 not checked outside this browser');
+      if (observed.delivery==='yes') ev757.push('User reports source-rebuilt bootstrapper delivered');
+      else if (observed.delivery==='no') causes757.push('User reports bootstrapper was not delivered');
+      else missing757.push('No independent bootstrapper delivery confirmation');
+      if (external.util && external.daemon && external.toolbox_wait && external.boot_done)
+        ev757.push('Imported log contains source-rebuilt bootstrapper util → daemon → toolbox wait → done sequence');
+      else missing757.push('Complete bootstrapper startup sequence missing from imported logs');
+      if (external.daemon_online && external.util_online && external.toolbox_online && external.control_9048)
+        ev757.push('Imported daemon/util logs contain HEN startup, Toolbox, and control-port markers (unverified imported evidence)');
+      else missing757.push('Daemon, utility, Toolbox, and 9048 markers incomplete');
+      for (var wi=0;wi<this.support.warnings.length;wi++) causes757.push(this.support.warnings[wi]);
+      if (external.boot_done && (observed.delivery==='no' || observed.tcp==='no'))
+        causes757.push('Imported boot log conflicts with reported missing delivery or loader availability');
+      if (external.toolbox_online && this.menu==='no')
+        causes757.push('Imported Toolbox-online log conflicts with the reported absent menu');
+      var evidenceConflict = (external.toolbox_online && this.menu==='no') ||
+        (external.boot_done && (observed.delivery==='no' || observed.tcp==='no'));
+      if (evidenceConflict && code757!=='failed') {
+        code757='inconclusive'; title757='Inconclusive · conflicting HEN observations';
+      }
+      if (!evidenceConflict && this.menu==='yes' && external.toolbox_online && external.daemon_online && external.util_online)
+        title757='Partial Completion · HEN activation reported (not independently verified)';
       if (this.roundsDone) ev757.push(this.roundsDone + '/' + this.roundsTotal + ' probe757 rounds observed');
       else missing757.push('No probe757 round output observed');
       if (complete) ev757.push('PID ' + this.pid + ' returned (userland only)');
@@ -110,9 +194,8 @@
       if (this.menu === 'yes') ev757.push('User reports AniketosHEN Toolbox visible, not independently verified');
       else if (this.menu === 'no') ev757.push('User reports Toolbox missing');
       else missing757.push('Toolbox has not been checked on the PS5');
-      missing757.push('TCP 9021 listener not verified by browser');
-      missing757.push('Source-rebuilt bootstrapper delivery, daemon and util logs not observed');
-      missing757.push('Home overlay and TCP 9048 not verified by browser');
+      missing757.push('GitHub Pages cannot independently confirm TCP, payload transmission, or console runtime');
+      if (observed.toolbox==='unknown' && this.menu==='unchecked') missing757.push('Home overlay and Toolbox not yet checked on-console');
       if (terminalError) causes757.push('Explicit execution error in console');
       if (stopped) causes757.push('No new execution output for 30 seconds');
       if (this.resourceChecks.some(function (r) { return !r.ok; })) causes757.push('At least one local asset check failed');
@@ -126,7 +209,10 @@
         evidence:ev757,missing:missing757,causes:causes757,next:next757,
         errors:this.errors.slice(),warnings:this.warnings.slice(),diagnostics:this.diag,
         resources:this.resourceChecks.slice(),records:this.records.slice(),finalSeen:false,
-        verifiedWrite:false,isLoader:true };
+        verifiedWrite:false,isLoader:true,stageEvidence:stageEvidence,
+        support:{importedLines:this.support.importedLines,markers:Object.assign({},this.support.markers),
+          excerpts:this.support.excerpts.slice(),warnings:this.support.warnings.slice()},
+        observations:Object.assign({},this.observations) };
     }
     var code = 'running', title = 'Executing · result not verified';
     // Do not report success when the kernel proof conflicts with any error,
@@ -161,6 +247,7 @@
       if (!finalSeen && complete) causes.push('Userland returned but no complete payload verification was captured.');
       if (this.errors.length) causes.push('The page reported an explicit JavaScript or execution error.');
       if (this.menu === 'no') causes.push('Debug Settings was not visible after the attempt.');
+      if (this.observations.notification === 'no') evidence.push('User reports no notification; this alone does not prove failure.');
       if (conflict) causes.push('Payload verification conflicts with another result or reported device state; do not assume success.');
       if (stopped) causes.push('No recent log activity; the stage may be stalled.');
       if (!causes.length) causes.push('The available evidence does not establish a Debug Settings unlock.');
@@ -176,10 +263,10 @@
       evidence: evidence, missing: missing, causes: causes, next: next,
       errors: this.errors.slice(), warnings: this.warnings.slice(), diagnostics: this.diag,
       resources: this.resourceChecks.slice(), records: this.records.slice(), finalSeen: finalSeen,
-      verifiedWrite: writeProof
+      verifiedWrite: writeProof,observations:Object.assign({},this.observations)
     };
   };
-  return { Model: Model, parseFields: parseFields, DEFAULT_ROUNDS: DEFAULT_ROUNDS, VERSION: '2.1.0' };
+  return { Model: Model, parseFields: parseFields, DEFAULT_ROUNDS: DEFAULT_ROUNDS, VERSION: '2.2.0' };
 };
   var api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
