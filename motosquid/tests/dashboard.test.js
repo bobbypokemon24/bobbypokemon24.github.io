@@ -34,7 +34,7 @@ check('contradictory final proof / absent menu is inconclusive',()=>status(posit
 // Contradictory success and failure proof must never be silently treated as confirmed.
 check('positive proof with failed prerequisite is inconclusive',()=>status(positive.concat(['[P722-DIAG] setup: leak=none ready=0 hit=-1 phase=cleanup']),null,'inconclusive'));
 check('positive proof with failed condition is inconclusive',()=>status(positive.concat(['[P722-DIAG] conditions: P722L fail=cond ready=0 err=0']),null,'inconclusive'));
-check('positive proof with failed final write is inconclusive',()=>status(positive.concat(['[P722-DIAG] kernel: rootOk=1 rootFinal=0 gpuDirect=0 verifyOk=0']),null,'inconclusive'));
+check('latest failed write verification overrides earlier positive marker',()=>status(positive.concat(['[P722-DIAG] kernel: rootOk=1 rootFinal=0 gpuDirect=0 verifyOk=0']),null,'failed'));
 // When successful write proof is absent, an explicit failed prerequisite is a failure.
 const incomplete = ['[POC] round=89|idx=1|tag=errno|ret=0x0', '[P722-DIAG] local report: final=yes last=P722$', '[+] pid = 80'];
 check('reclaim prerequisite failure without proof is failed',()=>status(incomplete.concat(['[P722-DIAG] setup: leak=none ready=0 hit=-1 phase=cleanup']),null,'failed'));
