@@ -87,6 +87,15 @@
           <button type="button" class="ms-btn ms-btn-secondary" id="ms-menu-unchecked" aria-pressed="true">Not checked</button>
         </div>
         <p class="ms-help">A visible menu is a manual report. Confirmed Success requires positive payload write checks as well.</p>
+        <div class="ms-evidence-control" style="margin-top:14px">
+          <h3>System notification (optional diagnostic)</h3>
+          <p class="ms-help" style="margin:0 0 9px">Missing notifications alone cannot establish exploit failure. Record what you observed.</p>
+          <div class="ms-controls" role="group" aria-label="Was a PS5 system notification displayed?">
+            <button type="button" class="ms-btn ms-btn-secondary" data-ms-observation="notification" data-value="yes" aria-pressed="false">Notification shown</button>
+            <button type="button" class="ms-btn ms-btn-secondary" data-ms-observation="notification" data-value="no" aria-pressed="false">No notification</button>
+            <button type="button" class="ms-btn ms-btn-secondary" data-ms-observation="notification" data-value="unknown" aria-pressed="true">Not checked</button>
+          </div>
+        </div>
       </section>
 
       <div class="ms-two">
