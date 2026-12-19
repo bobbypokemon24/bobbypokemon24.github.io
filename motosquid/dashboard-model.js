@@ -158,6 +158,60 @@
     }
     return found;
   };
+  // Explain the FIRST unsupported prerequisite without assuming later stages ran.
+  // Source: post-run P722 snapshot (2.3), or limited fallback to older P722$.
+  function analyzeEarlySetup(d, final, cond, finalSeen) {
+    var scan=d['early scan'] || {}, pre=d['prerequisites'] || {}, early=d['early reason'] || {};
+    var hasSnapshot=!!early.code, hasFinal=finalSeen && (final.ready==='0' || final.leak==='none');
+    if (!hasSnapshot && !hasFinal && cond.fail!=='cond') return null;
+    var code=early.code || (final.leak==='none' ? 'no-valid-tail-candidate' : 'setup-prerequisites-unmet');
+    var names={
+      'no-valid-tail-candidate':'No usable memory tail candidate was identified',
+      'no-tail-selected':'A tail candidate was not selected',
+      'table-page-not-selected':'No compatible table page was selected',
+      'setup-incomplete':'Memory setup did not become ready',
+      'read-safety-not-met':'Read safety could not be verified',
+      'no-fd-candidates':'No file-descriptor candidates were available',
+      'fd-probe-no-match':'No candidate file descriptor matched',
+      'fd-range-insufficient':'The candidate file-descriptor range was insufficient',
+      'table-capacity-insufficient':'The selected table had insufficient capacity',
+      'snapshot-unavailable':'The post-run setup snapshot was unavailable',
+      'setup-prerequisites-unmet':'Exploit setup prerequisites were not established'
+    };
+    // A successful/sufficiently progressed attempt can also produce this
+    // snapshot. Only the problem codes above are treated as first blockers.
+    if (!Object.prototype.hasOwnProperty.call(names,code)) return null;
+    var tail=scan.leakCandidates;
+    if (tail===undefined && final.leak==='none') tail='0';
+    var tailMissing=code==='no-valid-tail-candidate' || code==='no-tail-selected' || tail==='0';
+    var tableMissing=code==='table-page-not-selected';
+    var notReady=pre.ready==='0' || final.ready==='0';
+    var tailState=tailMissing?'unmet':scan.tailSelected==='yes'?'observed':'unknown';
+    var tableState=tailMissing?'notReached':tableMissing?'unmet':scan.tableSelected==='yes'?'observed':'unknown';
+    var readState=notReady?'notReached':pre.readSafe==='1'?'observed':pre.readSafe==='0'?'unmet':'unknown';
+    var fdState=notReady?'notReached':pre.hit && pre.hit!=='-1' && pre.hit!=='?'?'observed':
+      pre.hit==='-1'?'unmet':'unknown';
+    var writeState=notReady?'notReached':'unknown';
+    var stages=[
+      {key:'tail',name:'Memory tail candidate',state:tailState},
+      {key:'table',name:'Compatible table page',state:tableState},
+      {key:'read',name:'Read safety',state:readState},
+      {key:'fd',name:'File-descriptor match',state:fdState},
+      {key:'write',name:'Kernel-write verification',state:writeState}
+    ];
+    return {
+      code:code,firstBlocker:names[code],
+      source:hasSnapshot?'post-run P722 snapshot':'limited P722 final marker (inferred)',
+      details:[
+        'Candidate tails: '+(tail===undefined?'not reported':tail),
+        'Table selected: '+(scan.tableSelected||'unknown'),
+        'Duplicate range: '+(scan.dupRange||'unknown'),
+        'Candidate descriptors: '+(pre.fdCandidates||'unknown'),
+        'Read safety: '+(notReady?'not reached':pre.readSafe==='1'?'reported yes':pre.readSafe==='0'?'reported no':'unknown')
+      ],
+      downstreamSkipped:notReady,stages:stages
+    };
+  }
   Model.prototype.get = function (now) {
     now = typeof now === 'number' ? now : Date.now();
     var elapsed = Math.max(0, now - this.startedAt);
@@ -175,6 +229,7 @@
     var terminalError = this.errors.length > 0;
     var userlandInconclusive = !!this.exploitVerdict && /^INCONCLUSIVE_/.test(this.exploitVerdict);
     var pointerRangeInconclusive = this.exploitVerdict === 'INCONCLUSIVE_THENABLE_TABLE_RANGE';
+    var setupAnalysis = analyzeEarlySetup(d,final,cond,finalSeen);
     // Probe757 is an ELF loader, not the P722 Debug Settings write test.
     // No static web page can independently confirm the downstream TCP/HEN state.
     if (this.payload === 'payload.probe757.js') {
@@ -265,7 +320,7 @@
     if (conflict) { code = 'inconclusive'; title = 'Inconclusive · conflicting evidence'; }
     else if (userlandInconclusive && !terminalError && !failFlag) { code = 'inconclusive'; title = 'Inconclusive · WebKit preparation'; }
     else if (writeProof && this.menu === 'yes') { code = 'confirmed'; title = 'Confirmed Success'; }
-    else if (failFlag || terminalError) { code = 'failed'; title = 'Failed · verification did not pass'; }
+    else if (failFlag || terminalError) { code = 'failed'; title = setupAnalysis && setupAnalysis.downstreamSkipped && !terminalError ? 'Failed · setup prerequisites unmet' : 'Failed · verification did not pass'; }
     else if (complete) { code = 'partial'; title = 'Partial Completion'; }
     else if (stopped) { code = 'inconclusive'; title = 'Inconclusive · no recent progress'; }
     else if (this.roundsDone === 0 && !this.loading && idle < 30000) { code = 'idle'; title = 'Waiting for execution'; }
@@ -276,6 +331,10 @@
       causes.push(pointerRangeInconclusive ? 'The FontFace thenable stage found a candidate table pointer outside the expected range (0x1000000000–0x1002000000); its exact underlying cause is unknown.' : 'WebKit preparation ended inconclusive before the kernel payload could be verified.');
       next.push('Compare with the preserved classic launcher (classic.html) to isolate potential dashboard layout/timing effects.');
       next.push('Check whether the early WebKit verdict repeats; do not infer an exploit or firmware failure from one attempt.');
+    }
+    if (setupAnalysis) {
+      evidence.push('First unsupported prerequisite: '+setupAnalysis.firstBlocker+' ('+setupAnalysis.source+')');
+      if (setupAnalysis.downstreamSkipped) missing.push('Kernel-write stage not reached; verification flags are defaults, not a completed write test');
     }
     if (this.roundsDone) evidence.push(this.roundsDone + '/' + this.roundsTotal + ' payload rounds observed');
     else missing.push('No payload round observed');
@@ -292,8 +351,12 @@
       next.push('Evidence supports success for this attempt; inspect the menu without rebooting.');
     } else {
       if (!fullRound && this.roundsDone) causes.push('Execution may have stopped before the last expected round.');
-      if (final.ready === '0' || cond.fail === 'cond') causes.push('Exploit prerequisites or memory-reuse conditions were not met.');
-      if (write.verifyOk === '0' || (finalSeen && kernel.verifyOk === '0')) causes.push('Final kernel-write verification did not pass.');
+      if (setupAnalysis) {
+        causes.unshift('First observed blocker: '+setupAnalysis.firstBlocker+'.');
+        if (setupAnalysis.downstreamSkipped) causes.push('Later file-descriptor and kernel-write stages were skipped because setup did not become ready; their missing matches are not independent failures.');
+        next.unshift('Review the early scan, prerequisite counts and the first blocker before attempting exploit changes.');
+      } else if (final.ready === '0' || cond.fail === 'cond') causes.push('Exploit prerequisites or memory-reuse conditions were not met.');
+      if ((write.verifyOk === '0' || (finalSeen && kernel.verifyOk === '0')) && !(setupAnalysis && setupAnalysis.downstreamSkipped)) causes.push('Final kernel-write verification did not pass.');
       if (!finalSeen && complete) causes.push('Userland returned but no complete payload verification was captured.');
       if (this.errors.length) causes.push('The page reported an explicit JavaScript or execution error.');
       if (this.menu === 'no') causes.push('Debug Settings was not visible after the attempt.');
@@ -314,10 +377,10 @@
       errors: this.errors.slice(), warnings: this.warnings.slice(), diagnostics: this.diag,
       resources: this.resourceChecks.slice(), records: this.records.slice(), finalSeen: finalSeen,
       verifiedWrite: writeProof,observations:Object.assign({},this.observations),
-      exploitVerdict:this.exploitVerdict
+      exploitVerdict:this.exploitVerdict,setupAnalysis:setupAnalysis
     };
   };
-  return { Model: Model, parseFields: parseFields, DEFAULT_ROUNDS: DEFAULT_ROUNDS, VERSION: '2.2.1' };
+  return { Model: Model, parseFields: parseFields, DEFAULT_ROUNDS: DEFAULT_ROUNDS, VERSION: '2.3.0' };
 };
   var api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
