@@ -163,7 +163,12 @@
   function init(){
     var attempt=1;
     try{attempt=Number(w.sessionStorage.getItem('ms-attempt')||0)+1;w.sessionStorage.setItem('ms-attempt',String(attempt));}catch(_){}
-    m=new Engine.Model({attempt:attempt,firmware:'14.00',payload:'payload.probe722.js'});
+    // The same UI is reused by the dedicated 90-round Debug Settings page and
+    // the optional 144-round ELF research page. Never label both as probe722.
+    var payload = typeof w.POC_SCRIPT === 'string' && /^payload[.]probe[0-9]+[.]js$/.test(w.POC_SCRIPT)
+      ? w.POC_SCRIPT : 'payload.probe722.js';
+    var rounds = payload === 'payload.probe757.js' ? 144 : (payload === 'payload.probe722.js' ? 90 : 1);
+    m=new Engine.Model({attempt:attempt,firmware:'14.00',payload:payload,roundsTotal:rounds});
     w.MotoSquidDashboard={model:m,report:makeReport,refresh:render};
     observeLog();
     [['ms-copy',copy],['ms-export',exportReport],['ms-audit',audit]].forEach(function(pair){
