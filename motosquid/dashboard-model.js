@@ -93,6 +93,41 @@
     var failFlag = cond.fail === 'cond' || (finalSeen && final.ready === '0') ||
       (finalSeen && kernel.verifyOk === '0') || (write.verifyOk === '0' && finalSeen);
     var terminalError = this.errors.length > 0;
+    // Probe757 is an ELF loader, not the P722 Debug Settings write test.
+    // No static web page can independently confirm the downstream TCP/HEN state.
+    if (this.payload === 'payload.probe757.js') {
+      var code757 = terminalError ? 'failed' : complete ? 'partial' :
+        stopped || idle >= 30000 ? 'inconclusive' : this.roundsDone ? 'running' : 'idle';
+      var title757 = terminalError ? 'Failed · execution error' :
+        complete ? 'Partial Completion · loader not verified' :
+        code757 === 'inconclusive' ? 'Inconclusive · missing loader evidence' :
+        this.roundsDone ? 'Executing probe757 · not verified' : 'Waiting for probe757 output';
+      var ev757 = [], missing757 = [], causes757 = [], next757 = [];
+      if (this.roundsDone) ev757.push(this.roundsDone + '/' + this.roundsTotal + ' probe757 rounds observed');
+      else missing757.push('No probe757 round output observed');
+      if (complete) ev757.push('PID ' + this.pid + ' returned (userland only)');
+      else missing757.push('Userland PID not reported');
+      if (this.menu === 'yes') ev757.push('User reports AniketosHEN Toolbox visible, not independently verified');
+      else if (this.menu === 'no') ev757.push('User reports Toolbox missing');
+      else missing757.push('Toolbox has not been checked on the PS5');
+      missing757.push('TCP 9021 listener not verified by browser');
+      missing757.push('Source-rebuilt bootstrapper delivery, daemon and util logs not observed');
+      missing757.push('Home overlay and TCP 9048 not verified by browser');
+      if (terminalError) causes757.push('Explicit execution error in console');
+      if (stopped) causes757.push('No new execution output for 30 seconds');
+      if (this.resourceChecks.some(function (r) { return !r.ok; })) causes757.push('At least one local asset check failed');
+      if (!causes757.length) causes757.push('Browser output does not establish HEN runtime status');
+      next757.push('Check the first console error and run-stage output; PID is not loader or HEN proof.');
+      next757.push('A separate compatible TCP client is required to send the official bootstrapper.elf over port 9021.');
+      next757.push('Verify Toolbox/Home overlay directly on the PS5 and distinguish this observation from automated testing.');
+      return { code:code757,title:title757,elapsedMs:elapsed,idleMs:idle,roundsDone:this.roundsDone,
+        roundsTotal:this.roundsTotal,pid:this.pid,attempt:this.attempt,startedAt:this.startedAt,
+        stage:this.lastStage,menu:this.menu,firmware:this.firmware,payload:this.payload,
+        evidence:ev757,missing:missing757,causes:causes757,next:next757,
+        errors:this.errors.slice(),warnings:this.warnings.slice(),diagnostics:this.diag,
+        resources:this.resourceChecks.slice(),records:this.records.slice(),finalSeen:false,
+        verifiedWrite:false,isLoader:true };
+    }
     var code = 'running', title = 'Executing · result not verified';
     if (writeProof && this.menu === 'yes') { code = 'confirmed'; title = 'Confirmed Success'; }
     else if (writeProof && this.menu === 'no') { code = 'inconclusive'; title = 'Inconclusive · conflicting evidence'; }
@@ -139,7 +174,7 @@
       verifiedWrite: writeProof
     };
   };
-  return { Model: Model, parseFields: parseFields, DEFAULT_ROUNDS: DEFAULT_ROUNDS, VERSION: '2.0.0' };
+  return { Model: Model, parseFields: parseFields, DEFAULT_ROUNDS: DEFAULT_ROUNDS, VERSION: '2.1.0' };
 };
   var api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
