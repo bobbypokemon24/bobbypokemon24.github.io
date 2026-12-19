@@ -129,8 +129,12 @@
         verifiedWrite:false,isLoader:true };
     }
     var code = 'running', title = 'Executing · result not verified';
-    if (writeProof && this.menu === 'yes') { code = 'confirmed'; title = 'Confirmed Success'; }
-    else if (writeProof && this.menu === 'no') { code = 'inconclusive'; title = 'Inconclusive · conflicting evidence'; }
+    // Do not report success when the kernel proof conflicts with any error,
+    // failed prerequisite, or the user's observation of a missing menu.
+    var conflict = (writeProof && (failFlag || terminalError || this.menu === 'no')) ||
+      (failFlag && this.menu === 'yes');
+    if (conflict) { code = 'inconclusive'; title = 'Inconclusive · conflicting evidence'; }
+    else if (writeProof && this.menu === 'yes') { code = 'confirmed'; title = 'Confirmed Success'; }
     else if (failFlag || terminalError) { code = 'failed'; title = 'Failed · verification did not pass'; }
     else if (complete) { code = 'partial'; title = 'Partial Completion'; }
     else if (stopped) { code = 'inconclusive'; title = 'Inconclusive · no recent progress'; }
@@ -157,6 +161,7 @@
       if (!finalSeen && complete) causes.push('Userland returned but no complete payload verification was captured.');
       if (this.errors.length) causes.push('The page reported an explicit JavaScript or execution error.');
       if (this.menu === 'no') causes.push('Debug Settings was not visible after the attempt.');
+      if (conflict) causes.push('Payload verification conflicts with another result or reported device state; do not assume success.');
       if (stopped) causes.push('No recent log activity; the stage may be stalled.');
       if (!causes.length) causes.push('The available evidence does not establish a Debug Settings unlock.');
       next.push('Review the P722-DIAG section and the first error or warning, if any.');
