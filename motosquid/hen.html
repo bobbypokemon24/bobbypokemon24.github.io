@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <title>PS5 14.00 - MotoSquid probe757 (experimental)</title>
-    <link rel="stylesheet" href="dashboard.css?v=2.0.0-20261219" />
+    <title>MotoSquid probe757 - AniketosHEN 14.00 loader research</title>
+    <link rel="stylesheet" href="dashboard.css?v=2.1.0-20261219" />
     <style>
       /* The execution log remains accessible even if dashboard.css fails. */
       #console {white-space:pre;overflow:auto;font-family:monospace}
@@ -18,7 +18,7 @@
           <div class="ms-logo" aria-hidden="true">M</div>
           <div>
             <h1>MotoSquid <span style="color:#73bfff">Diagnostics</span></h1>
-            <p class="ms-subtitle">Evidence-first execution monitor · v2.0.0</p>
+            <p class="ms-subtitle">Probe757 ELF loader · experimental · <a href="./" style="color:#a9d9ff">Original Debug Settings mode</a></p>
           </div>
         </div>
         <span class="ms-target">PS5 Slim · FW 14.00</span>
@@ -30,7 +30,7 @@
           <h2 id="ms-status">Waiting for execution</h2>
           <p id="ms-status-desc">The dashboard will classify the results using evidence from the running script.</p>
           <div class="ms-stats">
-            <div class="ms-stat"><span class="ms-stat-label">Completed rounds</span><strong id="ms-rounds">0 / 90</strong></div>
+            <div class="ms-stat"><span class="ms-stat-label">Completed rounds</span><strong id="ms-rounds">0 / 144</strong></div>
             <div class="ms-stat"><span class="ms-stat-label">Userland PID</span><strong id="ms-pid">—</strong></div>
             <div class="ms-stat"><span class="ms-stat-label">Elapsed time</span><strong id="ms-elapsed">0m 00s</strong></div>
             <div class="ms-stat"><span class="ms-stat-label">Attempt (session)</span><strong id="ms-attempt">1</strong></div>
@@ -52,7 +52,7 @@
           <ol class="ms-stages" id="ms-stages">
             <li><span class="stage-icon">·</span>Starting diagnostics</li>
           </ol>
-          <p class="ms-help">A completed round or PID does not prove kernel write access. Missing final P722 markers are treated as unverified.</p>
+          <p class="ms-help">144 expected probe757 rounds. PID/round counts do not prove TCP 9021 availability or AniketosHEN activation. Downstream steps require separate verification.</p>
         </section>
       </section>
 
@@ -79,14 +79,14 @@
       </div>
 
       <section class="ms-card" style="margin-top:16px">
-        <div class="ms-section-title"><h2>PS5 Debug Settings check</h2><span class="ms-tag">USER OBSERVATION</span></div>
-        <p class="ms-help" style="margin-top:0">After the attempt, go Home and check the bottom of Settings. Record what you actually see. The dashboard never assumes the menu appeared.</p>
-        <div class="ms-controls" role="group" aria-label="Was Debug Settings visible?">
-          <button type="button" class="ms-btn ms-btn-secondary" id="ms-menu-yes" aria-pressed="false">✓ Menu visible</button>
-          <button type="button" class="ms-btn ms-btn-secondary" id="ms-menu-no" aria-pressed="false">✕ Menu missing</button>
+        <div class="ms-section-title"><h2>AniketosHEN Toolbox check</h2><span class="ms-tag">USER OBSERVATION</span></div>
+        <p class="ms-help" style="margin-top:0">After an independently delivered source-built HEN bootstrapper, record whether the AniketosHEN Toolbox or Home overlay is visible. This web page does not send that bootstrapper.</p>
+        <div class="ms-controls" role="group" aria-label="Was AniketosHEN Toolbox visible?">
+          <button type="button" class="ms-btn ms-btn-secondary" id="ms-menu-yes" aria-pressed="false">✓ Toolbox visible</button>
+          <button type="button" class="ms-btn ms-btn-secondary" id="ms-menu-no" aria-pressed="false">✕ Toolbox missing</button>
           <button type="button" class="ms-btn ms-btn-secondary" id="ms-menu-unchecked" aria-pressed="true">Not checked</button>
         </div>
-        <p class="ms-help">A visible menu is a manual report. Confirmed Success requires positive payload write checks as well.</p>
+        <p class="ms-help">The Toolbox checkbox records a manual observation, not an independently validated HEN result. The static website cannot connect to raw TCP 9021.</p>
       </section>
 
       <div class="ms-two">
@@ -123,12 +123,12 @@
         <summary>Technical console log (expand for full output)</summary>
         <pre id="console" aria-label="Live MotoSquid raw execution log"></pre>
       </details>
-      <p class="ms-foot">MotoSquid Diagnostics 2.0 · GitHub Pages · Progress and PID are not proof of a kernel exploit.</p>
+      <p class="ms-foot">MotoSquid Diagnostics 2.1 · optional probe757 loader · release notes: <a href="ANIKETOSHEN-UPDATE.md" style="color:#a9d9ff">AniketosHEN 14.00</a> · no HEN transmission from this website.</p>
     </main>
 
     <!-- Diagnostic observer executes separately and never modifies exploit logic. -->
-    <script src="dashboard-model.js?v=2.0.0-20261219"></script>
-    <script src="dashboard.js?v=2.0.0-20261219"></script>
+    <script src="dashboard-model.js?v=2.1.0-20261219"></script>
+    <script src="dashboard.js?v=2.1.0-20261219"></script>
     <!-- POC plan selection. payload.js is the clean base chain; probes are
          selected explicitly for a probe session. -->
     <script>
