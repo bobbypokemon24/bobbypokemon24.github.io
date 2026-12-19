@@ -132,4 +132,79 @@ check('UI smoke loads and renders partial outcome',()=>{
   assert.ok(env.nodes['ms-report-text'].value.includes('PID: 80'));
   env.nodes['ms-export'].click();
 });
+check('probe757 PID remains partial rather than HEN confirmed',()=>{
+  const m=new Model({startedAt:1000,payload:'payload.probe757.js',roundsTotal:144});
+  m.ingestLine('[POC] round=143|idx=1|tag=errno|ret=0x1',2000);
+  m.ingestLine('[+] pid = 96',2000);
+  const r=m.get(3000);
+  assert.equal(r.isLoader,true);assert.equal(r.code,'partial');
+  assert.equal(r.roundsDone,144);
+  assert.ok(r.missing.some(s=>s.includes('GitHub Pages cannot independently confirm')));
+});
+check('external observations alone do not confirm HEN',()=>{
+  const m=new Model({startedAt:1000,payload:'payload.probe757.js',roundsTotal:144});
+  m.ingestLine('[+] pid = 90',2000);
+  m.setObservation('tcp','yes');m.setObservation('delivery','yes');m.setObservation('toolbox','yes');
+  const r=m.get(3000);assert.equal(r.code,'partial');
+  assert.equal(r.observations.tcp,'yes');
+  assert.ok(r.evidence.some(s=>s.includes('User reports TCP')));
+});
+check('upstream v0.04w source-built logs create provenance-labelled stage evidence',()=>{
+  const m=new Model({startedAt:1000,payload:'payload.probe757.js',roundsTotal:144});
+  const logs=[
+    'boot step: util','boot step: daemon','boot step: toolbox wait','boot step: done',
+    '[AniketosHEN] info: starting AniketosHEN (0x1400)',
+    '[AniketosHEN] info: control_tcp: listening on 0.0.0.0:9048',
+    'Toolbox online for SceShellUI pid=60 (ready protocol)',
+    'starting AniketosHEN Utilities...', '[remote] ShellUI attached'
+  ].join('\n');
+  assert.ok(m.ingestSupportLog(logs)>=8);
+  const r=m.get(3000);
+  assert.equal(r.code,'idle');
+  assert.ok(r.stageEvidence.some(x=>x.key==='bootstrapper'&&x.state==='log-reported'));
+  assert.ok(r.stageEvidence.some(x=>x.key==='toolbox'&&x.source.includes('unverified')));
+  assert.equal(r.verifiedWrite,false);
+  assert.ok(r.evidence.some(x=>x.includes('Imported log')));
+});
+check('new imported log clears previous positive stage markers',()=>{
+  const m=new Model({startedAt:1000,payload:'payload.probe757.js'});
+  m.ingestSupportLog('Toolbox online for SceShellUI pid=60\nboot step: done');
+  assert.equal(m.get(3000).support.markers.toolbox_online,true);
+  m.ingestSupportLog('boot step: util');
+  const r=m.get(3000);
+  assert.equal(r.support.importedLines,1);
+  assert.equal(r.support.markers.toolbox_online,undefined);
+  assert.ok(r.stageEvidence.some(x=>x.key==='toolbox'&&x.state==='unknown'));
+});
+check('external failure log warns instead of inferring HEN success',()=>{
+  const m=new Model({startedAt:1000,payload:'payload.probe757.js'});
+  m.ingestSupportLog('util ready timeout -- continuing\nfatal: failed to spawn');
+  const r=m.get(3000);
+  assert.equal(r.support.warnings.length,2);
+  assert.notEqual(r.code,'confirmed');
+  assert.ok(r.causes.some(x=>x.includes('Readiness timeout')));
+});
+check('reported missing delivery conflicting with imported completed bootstrapper is inconclusive',()=>{
+  const m=new Model({startedAt:1000,payload:'payload.probe757.js'});
+  m.ingestLine('[+] pid = 80',2000);
+  m.setObservation('delivery','no');
+  m.ingestSupportLog('boot step: done');
+  assert.equal(m.get(3000).code,'inconclusive');
+});
+check('resource audit retry clears stale 404 and warning',()=>{
+  const m=new Model({startedAt:1000,payload:'payload.probe722.js'});
+  m.reportResource('src/poc/payload.probe722.js',false,'HTTP 404');
+  m.reportResource('src/poc/payload.probe722.js',true,'HTTP 200');
+  const r=m.get(3000);
+  assert.equal(r.resources.length,1);assert.equal(r.resources[0].ok,true);
+  assert.ok(!r.warnings.some(x=>x.includes('Resource check failed:')));
+});
+check('external markers are limited and imported text is not used as trusted remote state',()=>{
+  const m=new Model({startedAt:1000,payload:'payload.probe757.js'});
+  m.ingestSupportLog(('Toolbox online for SceShellUI pid=60\n').repeat(70));
+  const r=m.get(3000);
+  assert.equal(r.support.excerpts.length,40);
+  assert.equal(r.code,'idle');
+});
+
 console.log('ALL '+passed+' TESTS PASSED');
