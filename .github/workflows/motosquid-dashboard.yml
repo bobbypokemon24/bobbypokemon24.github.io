@@ -1,0 +1,22 @@
+name: MotoSquid dashboard checks
+on:
+  push:
+    paths:
+      - 'motosquid/**'
+      - '.github/workflows/motosquid-dashboard.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run evidence-classification and UI smoke tests
+        run: node motosquid/tests/dashboard.test.js
+      - name: Validate JavaScript syntax
+        run: |
+          node --check motosquid/dashboard-model.js
+          node --check motosquid/dashboard.js
+          node --check motosquid/src/main.js
