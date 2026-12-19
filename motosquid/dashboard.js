@@ -19,7 +19,13 @@
     for(var i=0;i<values.length;i++){var li=d.createElement('li');li.textContent=values[i];holder.appendChild(li);}
   }
   function stages(r){
-    var data=[
+    var data=r.isLoader?[
+      ['Page loaded',true],['Loader round output observed',r.roundsDone>0],
+      ['Expected rounds complete',r.roundsDone>=r.roundsTotal],
+      ['Userland PID returned',r.pid!==null],
+      ['TCP 9021 externally verified',false],
+      ['AniketosHEN runtime independently verified',false]
+    ]:[
       ['Page loaded',true],['Payload output observed',r.roundsDone>0],
       ['Expected rounds complete',r.roundsDone>=r.roundsTotal],
       ['Userland PID returned',r.pid!==null],
@@ -38,11 +44,13 @@
   }
   function render(){
     if(!m)return;
+    var declared=Number(w.POC_ROUNDS);
+    if(isFinite(declared)&&declared>0&&declared<=4096)m.roundsTotal=declared;
     var r=m.get(),pct=Math.min(100,Math.round(r.roundsDone/r.roundsTotal*100));
     var status=el('ms-status-panel');
     if(status)status.setAttribute('data-state',r.code);
     put('ms-status',r.title);
-    put('ms-status-desc',r.code==='confirmed'?'Payload proof and visible Debug Settings are both reported.'
+    put('ms-status-desc',r.isLoader?'Probe757 is the ELF loader stage. The website cannot confirm the TCP listener or AniketosHEN activation.' :r.code==='confirmed'?'Payload proof and visible Debug Settings are both reported.'
       :r.code==='failed'?'An error or failed payload verification was recorded.'
       :r.code==='partial'?'Userland executed, but Debug Settings unlock is not confirmed.'
       :r.code==='inconclusive'?'Evidence is missing, stale, or contradictory.'
@@ -106,9 +114,9 @@
       'Attempt '+r.attempt,'Started '+new Date(r.startedAt).toISOString(),
       'Elapsed '+time(r.elapsedMs),'Rounds '+r.roundsDone+'/'+r.roundsTotal,
       'PID: '+(r.pid===null?'unavailable':r.pid+' (userland only)'),
-      'Debug Settings visible (user report): '+r.menu,
-      'Final payload marker: '+(r.finalSeen?'yes':'no'),
-      'Kernel write proof: '+(r.verifiedWrite?'payload reports verified':'unverified'),
+      (r.isLoader?'AniketosHEN Toolbox visible (user report): ':'Debug Settings visible (user report): ')+r.menu,
+      (r.isLoader?'TCP 9021 listener: unverified by web page':'Final payload marker: '+(r.finalSeen?'yes':'no')),
+      (r.isLoader?'AniketosHEN runtime: unverified by web page':'Kernel write proof: '+(r.verifiedWrite?'payload reports verified':'unverified')),
       '','EVIDENCE',r.evidence.join('\n'),'','UNVERIFIED',r.missing.join('\n'),
       '','POSSIBLE CAUSES',r.causes.join('\n'),'','NEXT STEPS',r.next.join('\n'),
       '','ERRORS',r.errors.join('\n'),'','WARNINGS',r.warnings.join('\n'),
@@ -148,10 +156,12 @@
   function audit(){
     if(!w.fetch){m.reportResource('fetch API',false,'Not available');render();return;}
     put('ms-action-message','Checking local assets (not rerunning the exploit)…');
+    var selected=assets.map(function(name){return name==='src/poc/payload.probe722.js'&&w.POC_SCRIPT==='payload.probe757.js'?'src/poc/payload.probe757.js':name;});
+    if(w.POC_SCRIPT==='payload.probe757.js')selected.push('src/poc/probe757_payload.elf');
     var index=0;
     function next(){
-      if(index===assets.length){put('ms-action-message','Static file audit finished.');render();return;}
-      var name=assets[index++];
+      if(index===selected.length){put('ms-action-message','Static file audit finished.');render();return;}
+      var name=selected[index++];
       w.fetch(name+'?audit='+Date.now(),{cache:'no-store'}).then(function(r){
         m.reportResource(name,r.ok,'HTTP '+r.status);
       },function(e){
@@ -167,7 +177,8 @@
     // the optional 144-round ELF research page. Never label both as probe722.
     var payload = typeof w.POC_SCRIPT === 'string' && /^payload[.]probe[0-9]+[.]js$/.test(w.POC_SCRIPT)
       ? w.POC_SCRIPT : 'payload.probe722.js';
-    var rounds = payload === 'payload.probe757.js' ? 144 : (payload === 'payload.probe722.js' ? 90 : 1);
+    var declaredRounds=Number(w.POC_ROUNDS);
+    var rounds=isFinite(declaredRounds)&&declaredRounds>0&&declaredRounds<=4096?declaredRounds:payload === 'payload.probe757.js' ? 144 : 90;
     m=new Engine.Model({attempt:attempt,firmware:'14.00',payload:payload,roundsTotal:rounds});
     w.MotoSquidDashboard={model:m,report:makeReport,refresh:render};
     observeLog();
