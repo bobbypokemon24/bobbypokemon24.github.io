@@ -152,7 +152,9 @@
     var fullRound = this.roundsDone >= this.roundsTotal;
     var complete = this.pid !== null;
     var writeProof = finalSeen && kernel.verifyOk === '1' && kernel.rootFinal === '1' && write.verifyOk === '1' && write.readMatch === '1';
-    var stopped = idle >= 30000 && !complete && this.roundsDone > 0;
+    // A completed userland chain can still be awaiting payload verification.
+    // Prolonged silence after PID is a diagnostic gap, not proof of failure.
+    var stopped = idle >= 30000 && this.roundsDone > 0;
     var failFlag = cond.fail === 'cond' || (finalSeen && final.ready === '0') ||
       (finalSeen && kernel.verifyOk === '0') || (write.verifyOk === '0' && finalSeen);
     var terminalError = this.errors.length > 0;
@@ -212,7 +214,7 @@
       missing757.push('GitHub Pages cannot independently confirm TCP, payload transmission, or console runtime');
       if (observed.toolbox==='unknown' && this.menu==='unchecked') missing757.push('Home overlay and Toolbox not yet checked on-console');
       if (terminalError) causes757.push('Explicit execution error in console');
-      if (stopped) causes757.push('No new execution output for 30 seconds');
+      if (stopped) causes757.push(complete ? 'No new launcher output after PID; TCP and HEN stages remain unverified.' : 'No launcher output for at least 30 seconds; execution may be stalled.');
       if (this.resourceChecks.some(function (r) { return !r.ok; })) causes757.push('At least one local asset check failed');
       if (!causes757.length) causes757.push('Browser output does not establish HEN runtime status');
       next757.push('Check the first console error and run-stage output; PID is not loader or HEN proof.');
@@ -264,7 +266,7 @@
       if (this.menu === 'no') causes.push('Debug Settings was not visible after the attempt.');
       if (this.observations.notification === 'no') evidence.push('User reports no notification; this alone does not prove failure.');
       if (conflict) causes.push('Payload verification conflicts with another result or reported device state; do not assume success.');
-      if (stopped) causes.push('No recent log activity; the stage may be stalled.');
+      if (stopped) causes.push(complete && !finalSeen ? 'No further output after PID; final payload verification remains absent.' : 'No recent log activity; the stage may be stalled.');
       if (!causes.length) causes.push('The available evidence does not establish a Debug Settings unlock.');
       next.push('Review the P722-DIAG section and the first error or warning, if any.');
       next.push('If the page reported PID only, do not treat it as a successful kernel exploit.');
