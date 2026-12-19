@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <title>MotoSquid probe757 - AniketosHEN 14.00 loader research</title>
-    <link rel="stylesheet" href="dashboard.css?v=2.1.0-20261219" />
+    <link rel="stylesheet" href="dashboard.css?v=2.2.0-20261219" />
     <style>
       /* The execution log remains accessible even if dashboard.css fails. */
       #console {white-space:pre;overflow:auto;font-family:monospace}
@@ -59,6 +59,41 @@
           </ol>
           <p class="ms-help">144 expected probe757 rounds. PID/round counts do not prove TCP 9021 availability or AniketosHEN activation. Downstream steps require separate verification.</p>
         </section>
+      </section>
+
+      <section class="ms-card" id="ms-hen-evidence" style="margin-top:16px">
+        <div class="ms-section-title"><h2>HEN activation evidence</h2><span class="ms-tag">EXTERNAL EVIDENCE · NOT REMOTE VERIFIED</span></div>
+        <p class="ms-help" style="margin-top:0">The web browser observes only the launcher. Mark TCP availability and payload delivery based on an independent check. Paste trusted bootstrapper, daemon, or util logs to compare them with the upstream December 19 v0.04w release. None of these inputs independently verifies the console.</p>
+        <div class="ms-evidence-grid">
+          <div class="ms-evidence-control">
+            <h3>TCP 9021 availability</h3>
+            <div class="ms-controls" role="group" aria-label="TCP 9021 external check">
+              <button type="button" class="ms-btn ms-btn-secondary" data-ms-observation="tcp" data-value="yes" aria-pressed="false">Reachable</button>
+              <button type="button" class="ms-btn ms-btn-secondary" data-ms-observation="tcp" data-value="no" aria-pressed="false">Unreachable</button>
+              <button type="button" class="ms-btn ms-btn-secondary" data-ms-observation="tcp" data-value="unknown" aria-pressed="true">Not checked</button>
+            </div>
+          </div>
+          <div class="ms-evidence-control">
+            <h3>Source-rebuilt bootstrapper delivery</h3>
+            <div class="ms-controls" role="group" aria-label="Bootstrapper delivery external check">
+              <button type="button" class="ms-btn ms-btn-secondary" data-ms-observation="delivery" data-value="yes" aria-pressed="false">Delivered</button>
+              <button type="button" class="ms-btn ms-btn-secondary" data-ms-observation="delivery" data-value="no" aria-pressed="false">Not delivered</button>
+              <button type="button" class="ms-btn ms-btn-secondary" data-ms-observation="delivery" data-value="unknown" aria-pressed="true">Unknown</button>
+            </div>
+          </div>
+        </div>
+        <h3>Independent stage evidence</h3>
+        <ul class="ms-stages ms-evidence-stages" id="ms-hen-stages"><li><span class="stage-icon">·</span>Not checked</li></ul>
+        <details class="ms-disclosure">
+          <summary>Import external HEN startup logs (optional)</summary>
+          <div class="ms-disclosure-body">
+            <p class="ms-help">Paste logs from the external loader/bootstrapper session. Everything is parsed in-memory; the website does not upload these logs or open a TCP connection. Remove private IPs or sensitive values before sharing exports.</p>
+            <textarea id="ms-hen-log" class="ms-log-input" placeholder="boot step: util&#10;boot step: daemon&#10;boot step: toolbox wait&#10;boot step: done" spellcheck="false" aria-label="External HEN startup log"></textarea>
+            <div class="ms-controls"><button type="button" class="ms-btn" id="ms-import-log">Analyze pasted log</button></div>
+            <p class="ms-help" id="ms-import-result" aria-live="polite">No external logs imported.</p>
+          </div>
+        </details>
+        <p class="ms-help">Release reference: AniketosHEN v0.04w source rebuild · upstream-claimed successful chain: bootstrapper → util → daemon → Toolbox → Home overlay. Reported markers are evidence of log text, not independent proof.</p>
       </section>
 
       <div class="ms-two">
@@ -128,12 +163,12 @@
         <summary>Technical console log (expand for full output)</summary>
         <pre id="console" aria-label="Live MotoSquid raw execution log"></pre>
       </details>
-      <p class="ms-foot">MotoSquid Diagnostics 2.1 · optional probe757 loader · release notes: <a href="ANIKETOSHEN-UPDATE.md" style="color:#a9d9ff">AniketosHEN 14.00</a> · no HEN transmission from this website.</p>
+      <p class="ms-foot">MotoSquid Diagnostics 2.2 · optional probe757 loader · release notes: <a href="ANIKETOSHEN-UPDATE.md" style="color:#a9d9ff">AniketosHEN 14.00</a> · no HEN transmission from this website.</p>
     </main>
 
     <!-- Diagnostic observer executes separately and never modifies exploit logic. -->
-    <script src="dashboard-model.js?v=2.1.0-20261219"></script>
-    <script src="dashboard.js?v=2.1.0-20261219"></script>
+    <script src="dashboard-model.js?v=2.2.0-20261219"></script>
+    <script src="dashboard.js?v=2.2.0-20261219"></script>
     <!-- POC plan selection. payload.js is the clean base chain; probes are
          selected explicitly for a probe session. -->
     <script>
