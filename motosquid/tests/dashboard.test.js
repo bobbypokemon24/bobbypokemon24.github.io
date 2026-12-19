@@ -27,6 +27,42 @@ check('idle is not success',()=>status([],null,'idle'));
 check('PID is partial, not kernel success',()=>status(['[+] pid = 94'],null,'partial'));
 check('90-round PID is partial',()=>status(['[POC] round=89|idx=1|tag=errno|ret=0x1','[+] pid = 80'],null,'partial'));
 check('reported JS errors fail',()=>status(['[-] Failed to load script: src/main.js'],null,'failed'));
+
+check('PS5 FW 14.00 screenshot: thenable table range is inconclusive not failed',()=>{
+  const log=[
+    '[+] Agent: Mozilla/5.0 (PlayStation; PlayStation 5/14.00) AppleWebKit/605.1.15',
+    '[+] trigger armed',
+    '[-] verdict: INCONCLUSIVE_THENABLE_TABLE_RANGE'
+  ];
+  const r=scenario(log);
+  assert.equal(r.code,'inconclusive');
+  assert.equal(r.title,'Inconclusive · WebKit preparation');
+  assert.equal(r.roundsDone,0);
+  assert.equal(r.pid,null);
+  assert.equal(r.exploitVerdict,'INCONCLUSIVE_THENABLE_TABLE_RANGE');
+  assert.equal(r.errors.length,0);
+  assert.ok(r.warnings.some(x=>x.includes('THENABLE_TABLE_RANGE')));
+  assert.ok(r.causes.some(x=>x.includes('candidate table pointer')));
+  assert.ok(r.next.some(x=>x.includes('classic.html')));
+});
+check('thenable verdict remains inconclusive after long idle',()=>{
+  const m=new Model({startedAt:1000});
+  m.ingestLine('[-] verdict: INCONCLUSIVE_THENABLE_TABLE_RANGE',2000);
+  assert.equal(m.get(75000).code,'inconclusive');
+});
+check('non-thenable early inconclusive stays inconclusive',()=>status(['[-] verdict: INCONCLUSIVE_NO_EARLY_PLAN'],null,'inconclusive'));
+check('loader page thenable verdict does not claim TCP or HEN',()=>{
+  const m=new Model({startedAt:1000,payload:'payload.probe757.js',roundsTotal:144});
+  m.ingestLine('[-] verdict: INCONCLUSIVE_THENABLE_TABLE_RANGE',2000);
+  m.setObservation('toolbox','yes');
+  const r=m.get(3000);
+  assert.equal(r.code,'inconclusive');
+  assert.equal(r.roundsDone,0);
+  assert.equal(r.pid,null);
+  assert.ok(r.missing.some(x=>x.includes('GitHub Pages')));
+});
+check('real load error still classified failed',()=>status(['[-] Failed to load script: src/core.js'],null,'failed'));
+
 check('verified markers without device confirmation are partial',()=>status(positive,null,'partial'));
 check('verified markers and visible menu are confirmed',()=>status(positive,'yes','confirmed'));
 check('visible menu without kernel evidence cannot confirm',()=>status(['[+] pid = 80'],'yes','partial'));
