@@ -23,3 +23,5 @@ jobs:
           node --check motosquid/dashboard.js
           node --check motosquid/tests/dashboard-audit.test.js
           node --check motosquid/src/main.js
+          node --check motosquid/src/poc/payload.probe722.js
+          node --check motosquid/src/poc/payload.probe757.js
