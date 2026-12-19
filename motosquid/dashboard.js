@@ -7,7 +7,8 @@
   var assets = ['src/main.js','src/core.js','src/firmware/offsets/14.00.js',
     'src/firmware/calibration/14.00.js','src/firmware/impl.js','src/webkit/arw.js',
     'src/native/boot.js','src/native/rop.js','src/native/call.js','src/native/arena.js',
-    'src/userland.js','src/poc/payload.probe722.js','dashboard-model.js','dashboard.js','dashboard.css'];
+    'src/userland.js','src/poc/payload.probe722.js','dashboard-model.js','dashboard.js','dashboard.css',
+    'index.html','hen.html','classic.html','aniketoshen-release-manifest.json','ANIKETOSHEN-UPDATE.md'];
   function el(id) { return d.getElementById(id); }
   function put(id, value) { var n=el(id); if(n){var v=String(value);if(n.textContent!==v)n.textContent=v;} }
   function time(ms) { var s=Math.floor(Math.max(0,ms)/1000);return Math.floor(s/60)+'m '+('0'+(s%60)).slice(-2)+'s'; }
@@ -114,10 +115,10 @@
     showList('ms-warnings',r.warnings,'No warnings recorded.');
     showList('ms-errors',r.errors,'No explicit errors recorded.');
     var checks=[];for(var i=0;i<r.resources.length;i++){
-      var x=r.resources[i];checks.push((x.ok?'PASS ':'FAIL ')+x.path+(x.detail?' · '+x.detail:''));
+      var x=r.resources[i];checks.push((x.ok===true?'PASS ':x.ok===false?'FAIL ':'UNKNOWN ')+x.path+(x.detail?' · '+x.detail:''));
     }
-    showList('ms-resources',checks,'Not checked; select Audit files after execution.');
-    put('ms-resource-count',checks.length?r.resources.filter(function(x){return x.ok;}).length+'/'+checks.length+' passed':'Not audited');
+    showList('ms-resources',checks,'Not checked; select Audit Files after execution.');
+    put('ms-resource-count',checks.length?r.resources.filter(function(x){return x.ok===true;}).length+'/'+checks.length+' reachable · '+r.resources.filter(function(x){return x.ok===null;}).length+' unknown':'Not audited');
     ['yes','no','unchecked'].forEach(function(value){var n=el('ms-menu-'+value);if(n)n.setAttribute('aria-pressed',String(r.menu===value));});
   }
   function queueRender(){
@@ -214,25 +215,56 @@
     put('ms-action-message','Checking local assets (not rerunning the exploit)…');
     var selected=assets.map(function(name){return name==='src/poc/payload.probe722.js'&&w.POC_SCRIPT==='payload.probe757.js'?'src/poc/payload.probe757.js':name;});
     if(w.POC_SCRIPT==='payload.probe757.js')selected.push('src/poc/probe757_payload.elf');
-    var index=0;
+    var index=0, timedOut=0;
+    // HEAD avoids downloading large executables. Each request is bounded:
+    // a PS5 browser connection stall must never freeze the rest of the audit.
+    function boundedFetch(url,options){
+      return new Promise(function(resolve){
+        var settled=false, handle=w.setTimeout(function(){
+          if(settled)return;
+          settled=true;timedOut++;
+          resolve({ok:null,detail:'Request timeout (8s): availability unknown'});
+        },8000);
+        function done(value){
+          if(settled)return;
+          settled=true;
+          if(typeof w.clearTimeout==='function')w.clearTimeout(handle);
+          resolve(value);
+        }
+        try {
+          w.fetch(url,options).then(function(r){done({response:r});},function(e){
+            done({ok:null,detail:'Network error (availability unknown): '+String(e&&e.message||e).slice(0,70)});
+          });
+        }catch(e){done({ok:null,detail:'Unsupported request (availability unknown): '+String(e&&e.message||e).slice(0,70)});}
+      });
+    }
+    function checkPath(name){
+      var url=name+'?audit='+Date.now();
+      return boundedFetch(url,{method:'HEAD',cache:'no-store'}).then(function(result){
+        if(!result.response)return result;
+        var r=result.response;
+        if(r.status===405 || r.status===501){
+          // Never GET a large ELF just because HEAD was rejected.
+          if(/\.elf(?:$|\?)/i.test(name))return {ok:null,detail:'HEAD unavailable; ELF not downloaded'};
+          return boundedFetch(url,{method:'GET',cache:'no-store'}).then(function(value){
+            if(!value.response)return value;
+            return {ok:value.response.ok===true,detail:'GET HTTP '+value.response.status+' (availability only)'};
+          });
+        }
+        return {ok:r.ok===true,detail:'HEAD HTTP '+r.status+' (availability only)'};
+      });
+    }
     function next(){
       if(index===selected.length){
-        put('ms-action-message','Static path audit finished. HTTP availability is not a payload hash or runtime verification.');
+        put('ms-action-message','Checked '+selected.length+' static paths ('+timedOut+' timed out). File integrity and console runtime are not verified.');
         render();return;
       }
-      var name=selected[index++],url=name+'?audit='+Date.now();
-      // HEAD avoids downloading executable assets or a large ELF merely to
-      // check route availability; fall back to GET for servers denying HEAD.
-      var finish=function(ok,detail){m.reportResource(name,ok,detail);render();next();};
-      w.fetch(url,{method:'HEAD',cache:'no-store'}).then(function(r){
-        if(r.status!==405 && r.status!==501) return {ok:r.ok,detail:'HEAD HTTP '+r.status+' (availability only)'};
-        return w.fetch(url,{method:'GET',cache:'no-store'}).then(function(g){
-          return {ok:g.ok,detail:'GET HTTP '+g.status+' (availability only)'};
-        });
-      }).then(function(result){
-        finish(result.ok,result.detail);
+      var name=selected[index++];
+      checkPath(name).then(function(result){
+        m.reportResource(name,result.ok,result.detail);render();next();
       },function(e){
-        finish(false,'Request failed: '+String(e&&e.message||e).slice(0,90));
+        m.reportResource(name,null,'Unexpected audit error: '+String(e&&e.message||e).slice(0,70));
+        render();next();
       });
     }
     next();
