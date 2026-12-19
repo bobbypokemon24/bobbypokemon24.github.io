@@ -9,12 +9,15 @@
     'src/native/boot.js','src/native/rop.js','src/native/call.js','src/native/arena.js',
     'src/userland.js','src/poc/payload.probe722.js','dashboard-model.js','dashboard.js','dashboard.css'];
   function el(id) { return d.getElementById(id); }
-  function put(id, value) { var n=el(id); if(n)n.textContent=String(value); }
+  function put(id, value) { var n=el(id); if(n){var v=String(value);if(n.textContent!==v)n.textContent=v;} }
   function time(ms) { var s=Math.floor(Math.max(0,ms)/1000);return Math.floor(s/60)+'m '+('0'+(s%60)).slice(-2)+'s'; }
   function stamp(ms) { try{return new Date(ms).toLocaleTimeString();}catch(_){return '-';} }
   function showList(id, entries, fallback) {
     var holder=el(id), values=entries && entries.length ? entries : [fallback];
     if(!holder)return;
+    var signature=values.join('\n');
+    if(holder._msPreviousList===signature)return;
+    holder._msPreviousList=signature;
     while(holder.firstChild)holder.removeChild(holder.firstChild);
     for(var i=0;i<values.length;i++){var li=d.createElement('li');li.textContent=values[i];holder.appendChild(li);}
   }
@@ -35,6 +38,9 @@
       ['Debug Settings confirmed',r.verifiedWrite && r.menu==='yes']
     ], holder=el('ms-stages');
     if(!holder)return;
+    var sig=data.map(function(entry){return entry[0]+':' +(entry[1]?'1':'0');}).join('|');
+    if(holder._msLastStages===sig)return;
+    holder._msLastStages=sig;
     while(holder.firstChild)holder.removeChild(holder.firstChild);
     for(var i=0;i<data.length;i++){
       var li=d.createElement('li'),mark=d.createElement('span');
@@ -210,13 +216,24 @@
     if(w.POC_SCRIPT==='payload.probe757.js')selected.push('src/poc/probe757_payload.elf');
     var index=0;
     function next(){
-      if(index===selected.length){put('ms-action-message','Static file audit finished.');render();return;}
-      var name=selected[index++];
-      w.fetch(name+'?audit='+Date.now(),{cache:'no-store'}).then(function(r){
-        m.reportResource(name,r.ok,'HTTP '+r.status);
+      if(index===selected.length){
+        put('ms-action-message','Static path audit finished. HTTP availability is not a payload hash or runtime verification.');
+        render();return;
+      }
+      var name=selected[index++],url=name+'?audit='+Date.now();
+      // HEAD avoids downloading executable assets or a large ELF merely to
+      // check route availability; fall back to GET for servers denying HEAD.
+      var finish=function(ok,detail){m.reportResource(name,ok,detail);render();next();};
+      w.fetch(url,{method:'HEAD',cache:'no-store'}).then(function(r){
+        if(r.status!==405 && r.status!==501) return {ok:r.ok,detail:'HEAD HTTP '+r.status+' (availability only)'};
+        return w.fetch(url,{method:'GET',cache:'no-store'}).then(function(g){
+          return {ok:g.ok,detail:'GET HTTP '+g.status+' (availability only)'};
+        });
+      }).then(function(result){
+        finish(result.ok,result.detail);
       },function(e){
-        m.reportResource(name,false,String(e&&e.message||e).slice(0,90));
-      }).then(function(){render();next();});
+        finish(false,'Request failed: '+String(e&&e.message||e).slice(0,90));
+      });
     }
     next();
   }
