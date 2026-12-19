@@ -75,7 +75,9 @@
     if (/^\[WARN\]|^\[WARNING\]/i.test(line)) unique(this.warnings, line.slice(0, 220));
   };
   Model.prototype.reportResource = function (path, ok, detail) {
-    var item = { path: String(path), ok: ok === true, detail: String(detail || '') };
+    // Three states: true=reachable, false=failed, null=unverified.
+    // A browser refusing HEAD does not prove a binary asset is missing.
+    var item = { path: String(path), ok: ok === true ? true : ok === false ? false : null, detail: String(detail || '') };
     // A repeated audit replaces earlier results; a recovered 404 must not
     // remain a permanent error after the resource becomes available.
     for (var i=0;i<this.resourceChecks.length;i++) {
@@ -87,7 +89,7 @@
     if (i===this.resourceChecks.length) this.resourceChecks.push(item);
     var warning='Resource check failed: '+item.path;
     this.warnings=this.warnings.filter(function(w){return w!==warning;});
-    if (!item.ok) unique(this.warnings,warning);
+    if (item.ok === false) unique(this.warnings,warning);
     return item;
   };
   Model.prototype.setMenu = function (value) {
