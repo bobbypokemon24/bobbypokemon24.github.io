@@ -1,0 +1,185 @@
+/* MotoSquid 2.0 UI. Read-only observer of the existing exploit console. */
+(function (w, d) {
+  'use strict';
+  var Engine = w.MotoSquidDiagnostics;
+  if (!Engine) return;
+  var m, consoleNode, observer, pending = '', refreshTimer = 0;
+  var assets = ['src/main.js','src/core.js','src/firmware/offsets/14.00.js',
+    'src/firmware/calibration/14.00.js','src/firmware/impl.js','src/webkit/arw.js',
+    'src/native/boot.js','src/native/rop.js','src/native/call.js','src/native/arena.js',
+    'src/userland.js','src/poc/payload.probe722.js','dashboard-model.js','dashboard.js','dashboard.css'];
+  function el(id) { return d.getElementById(id); }
+  function put(id, value) { var n=el(id); if(n)n.textContent=String(value); }
+  function time(ms) { var s=Math.floor(Math.max(0,ms)/1000);return Math.floor(s/60)+'m '+('0'+(s%60)).slice(-2)+'s'; }
+  function stamp(ms) { try{return new Date(ms).toLocaleTimeString();}catch(_){return '-';} }
+  function showList(id, entries, fallback) {
+    var holder=el(id), values=entries && entries.length ? entries : [fallback];
+    if(!holder)return;
+    while(holder.firstChild)holder.removeChild(holder.firstChild);
+    for(var i=0;i<values.length;i++){var li=d.createElement('li');li.textContent=values[i];holder.appendChild(li);}
+  }
+  function stages(r){
+    var data=[
+      ['Page loaded',true],['Payload output observed',r.roundsDone>0],
+      ['Expected rounds complete',r.roundsDone>=r.roundsTotal],
+      ['Userland PID returned',r.pid!==null],
+      ['Final P722 marker available',r.finalSeen],
+      ['Kernel write verified by payload',r.verifiedWrite],
+      ['Debug Settings confirmed',r.verifiedWrite && r.menu==='yes']
+    ], holder=el('ms-stages');
+    if(!holder)return;
+    while(holder.firstChild)holder.removeChild(holder.firstChild);
+    for(var i=0;i<data.length;i++){
+      var li=d.createElement('li'),mark=d.createElement('span');
+      mark.className='stage-icon '+(data[i][1]?'yes':'wait');
+      mark.textContent=data[i][1]?'✓':'·';
+      li.appendChild(mark);li.appendChild(d.createTextNode(data[i][0]));holder.appendChild(li);
+    }
+  }
+  function render(){
+    if(!m)return;
+    var r=m.get(),pct=Math.min(100,Math.round(r.roundsDone/r.roundsTotal*100));
+    var status=el('ms-status-panel');
+    if(status)status.setAttribute('data-state',r.code);
+    put('ms-status',r.title);
+    put('ms-status-desc',r.code==='confirmed'?'Payload proof and visible Debug Settings are both reported.'
+      :r.code==='failed'?'An error or failed payload verification was recorded.'
+      :r.code==='partial'?'Userland executed, but Debug Settings unlock is not confirmed.'
+      :r.code==='inconclusive'?'Evidence is missing, stale, or contradictory.'
+      :'Waiting for measurable execution evidence.');
+    put('ms-elapsed',time(r.elapsedMs));put('ms-last',r.records.length?stamp(r.records[r.records.length-1].time):'No output');
+    put('ms-start',stamp(r.startedAt));put('ms-attempt',r.attempt);put('ms-pid',r.pid===null?'—':r.pid);
+    put('ms-rounds',r.roundsDone+' / '+r.roundsTotal);put('ms-stage',r.stage);
+    put('ms-progress-label',pct+'% of expected rounds · not success probability');
+    put('ms-activity',r.idleMs>30000?'No new log for '+time(r.idleMs):'Last activity '+time(r.idleMs)+' ago');
+    put('ms-log-count',r.records.length+' parsed log entries');
+    var bar=el('ms-bar');if(bar){bar.style.width=pct+'%';bar.setAttribute('aria-valuenow',String(pct));}
+    stages(r);
+    showList('ms-evidence',r.evidence,'No execution evidence recorded yet.');
+    showList('ms-missing',r.missing,'No missing evidence noted.');
+    showList('ms-causes',r.causes,'No cause established yet.');
+    showList('ms-next',r.next,'Review the log and check the device.');
+    showList('ms-warnings',r.warnings,'No warnings recorded.');
+    showList('ms-errors',r.errors,'No explicit errors recorded.');
+    var checks=[];for(var i=0;i<r.resources.length;i++){
+      var x=r.resources[i];checks.push((x.ok?'PASS ':'FAIL ')+x.path+(x.detail?' · '+x.detail:''));
+    }
+    showList('ms-resources',checks,'Not checked; select Audit files after execution.');
+    put('ms-resource-count',checks.length?r.resources.filter(function(x){return x.ok;}).length+'/'+checks.length+' passed':'Not audited');
+    ['yes','no','unchecked'].forEach(function(value){var n=el('ms-menu-'+value);if(n)n.setAttribute('aria-pressed',String(r.menu===value));});
+  }
+  function queueRender(){
+    if(refreshTimer)return;
+    refreshTimer=w.setTimeout(function(){refreshTimer=0;render();},400);
+  }
+  function ingest(piece){
+    pending+=String(piece||'');
+    var lines=pending.split(/\r?\n/);pending=lines.pop()||'';
+    if(pending.length>2000){m.ingestLine(pending);pending='';}
+    for(var i=0;i<lines.length;i++)m.ingestLine(lines[i]);
+    queueRender();
+  }
+  function observeLog(){
+    consoleNode=el('console');if(!consoleNode)return;
+    if(consoleNode.textContent)ingest(consoleNode.textContent+'\n');
+    if(typeof w.MutationObserver==='function'){
+      observer=new w.MutationObserver(function(mutations){
+        for(var i=0;i<mutations.length;i++)for(var j=0;j<mutations[i].addedNodes.length;j++)
+          ingest(mutations[i].addedNodes[j].textContent||'');
+      });
+      observer.observe(consoleNode,{childList:true});
+    }else{
+      var n=consoleNode.textContent.length;
+      w.setInterval(function(){
+        var current=consoleNode.textContent;
+        if(current.length<n)n=0;
+        if(current.length>n)ingest(current.slice(n));
+        n=current.length;
+      },800);
+    }
+  }
+  function makeReport(){
+    var r=m.get(),out=[
+      'MOTOSQUID · DIAGNOSTIC REPORT '+Engine.VERSION,'Generated '+new Date().toISOString(),
+      'Target (user-specified): PS5 Slim / firmware '+r.firmware,
+      'Payload '+r.payload,'Result: '+r.title+' ('+r.code+')',
+      'Attempt '+r.attempt,'Started '+new Date(r.startedAt).toISOString(),
+      'Elapsed '+time(r.elapsedMs),'Rounds '+r.roundsDone+'/'+r.roundsTotal,
+      'PID: '+(r.pid===null?'unavailable':r.pid+' (userland only)'),
+      'Debug Settings visible (user report): '+r.menu,
+      'Final payload marker: '+(r.finalSeen?'yes':'no'),
+      'Kernel write proof: '+(r.verifiedWrite?'payload reports verified':'unverified'),
+      '','EVIDENCE',r.evidence.join('\n'),'','UNVERIFIED',r.missing.join('\n'),
+      '','POSSIBLE CAUSES',r.causes.join('\n'),'','NEXT STEPS',r.next.join('\n'),
+      '','ERRORS',r.errors.join('\n'),'','WARNINGS',r.warnings.join('\n'),
+      '','RESOURCE AUDIT'
+    ];
+    for(var i=0;i<r.resources.length;i++)out.push((r.resources[i].ok?'PASS ':'FAIL ')+r.resources[i].path+' '+r.resources[i].detail);
+    out.push('','PAYLOAD DIAGNOSTICS');
+    for(var tag in r.diagnostics)if(Object.prototype.hasOwnProperty.call(r.diagnostics,tag))out.push(tag+': '+JSON.stringify(r.diagnostics[tag]));
+    out.push('','RAW TECHNICAL LOG',consoleNode?consoleNode.textContent:r.records.map(function(x){return x.line;}).join('\n'));
+    return out.join('\n');
+  }
+  function textFallback(content){
+    var area=el('ms-report-text'),section=el('ms-report-fallback');
+    if(area){area.value=content;try{area.focus();area.select();}catch(_){}}
+    if(section)section.open=true;
+    put('ms-action-message','Use the text box below to select or copy your report.');
+  }
+  function copy(){
+    var report=makeReport();
+    if(w.navigator.clipboard&&w.navigator.clipboard.writeText)
+      w.navigator.clipboard.writeText(report).then(function(){put('ms-action-message','Copied diagnostics.');},function(){textFallback(report);});
+    else{
+      textFallback(report);
+      try{if(d.execCommand&&d.execCommand('copy'))put('ms-action-message','Copied diagnostics.');}catch(_){}
+    }
+  }
+  function exportReport(){
+    var report=makeReport();
+    try{
+      var blob=new w.Blob([report],{type:'text/plain;charset=utf-8'}),url=w.URL.createObjectURL(blob),a=d.createElement('a');
+      a.href=url;a.download='MotoSquid-'+new Date().toISOString().replace(/[:.]/g,'-')+'.txt';
+      d.body.appendChild(a);a.click();a.remove();
+      w.setTimeout(function(){w.URL.revokeObjectURL(url);},4000);
+      put('ms-action-message','Report download requested; the PS5 browser may require manual copy.');
+    }catch(_){textFallback(report);}
+  }
+  function audit(){
+    if(!w.fetch){m.reportResource('fetch API',false,'Not available');render();return;}
+    put('ms-action-message','Checking local assets (not rerunning the exploit)…');
+    var index=0;
+    function next(){
+      if(index===assets.length){put('ms-action-message','Static file audit finished.');render();return;}
+      var name=assets[index++];
+      w.fetch(name+'?audit='+Date.now(),{cache:'no-store'}).then(function(r){
+        m.reportResource(name,r.ok,'HTTP '+r.status);
+      },function(e){
+        m.reportResource(name,false,String(e&&e.message||e).slice(0,90));
+      }).then(function(){render();next();});
+    }
+    next();
+  }
+  function init(){
+    var attempt=1;
+    try{attempt=Number(w.sessionStorage.getItem('ms-attempt')||0)+1;w.sessionStorage.setItem('ms-attempt',String(attempt));}catch(_){}
+    m=new Engine.Model({attempt:attempt,firmware:'14.00',payload:'payload.probe722.js'});
+    w.MotoSquidDashboard={model:m,report:makeReport,refresh:render};
+    observeLog();
+    [['ms-copy',copy],['ms-export',exportReport],['ms-audit',audit]].forEach(function(pair){
+      var n=el(pair[0]);if(n)n.addEventListener('click',pair[1],false);
+    });
+    ['yes','no','unchecked'].forEach(function(value){
+      var n=el('ms-menu-'+value);if(n)n.addEventListener('click',function(){m.setMenu(value);render();},false);
+    });
+    w.addEventListener('error',function(event){
+      if(event&&event.target&&event.target.tagName==='SCRIPT'){
+        m.ingestLine('[-] Script load error: '+(event.target.src||'unknown'));
+        queueRender();
+      }
+    },true);
+    w.setInterval(render,1000);render();
+  }
+  if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',init);
+  else init();
+})(window,document);
