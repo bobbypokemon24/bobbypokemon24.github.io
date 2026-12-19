@@ -18,10 +18,17 @@
 - Upstream cautions that reboot persistence, Linux boot, and testing of some Toolbox functions remain incomplete.
 - Download official assets from the tagged upstream release and verify against the release's SHA1SUMS and SHA-256 hashes in the writeup. Do not assume that an older prebuilt-patched ELF and the newly source-rebuilt ELF are interchangeable.
 
-## Recommended future improvements
+## Implemented dashboard improvements (v2.1)
+- Both entry pages now link to one another; the HEN page includes the release link, cautions, and optional loader selection.
+- Dashboard distinguishes 90-round probe722 from 144-round probe757 and reads POC_ROUNDS when declared.
+- Probe757 evidence summaries no longer interpret P722-only proof markers as HEN outcomes.
+- File audit checks the selected probe and its loader ELF; explicit stage markers are no longer automatically treated as errors.
+- Copy and text-export reports describe the probe757 browser verification boundary.
+
+## Remaining improvements
 1. Build an evidence-based multi-stage diagnostic model for `probe722` (default 90 rounds) and `probe757` (144 rounds). Detect each plan from the actual script and dynamically supplied round count rather than a hard-coded guess.
 2. Summarize stages separately: userland started, kernel/write proof, `probe757` loaded, TCP 9021 externally verified, `bootstrapper.elf` delivered, HEN util/daemon/toolbox startup, and on-console Toolbox verified.
 3. Classify each stage as confirmed/failed/unknown and explain missing evidence. Never equate `pid=` or `VERDICT` with confirmed HEN operation.
-4. Wire existing `dashboard-model.js`, `dashboard.js`, and `dashboard.css` to a separate diagnostics page or verify they are intentionally inactive. Avoid injecting diagnostic DOM/async work into a heap-sensitive payload path without console testing.
+4. Test the shared diagnostics observer in the real PS5 browser, including potential timing and memory interactions with the active exploit, before treating it as console-qualified.
 5. Check actual asset paths, versions, hash manifest, and cache invalidation; make reports copyable from iPhone. Preserve the previous working launcher and do not silently switch the default.
 6. Test with fixtures first; disclose that physical PS5 Slim 14.00 verification and TCP transmission are not performed here.
