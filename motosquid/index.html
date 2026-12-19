@@ -5,28 +5,130 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <title>PS5 Galberik Userland</title>
+    <link rel="stylesheet" href="dashboard.css?v=2.0.0-20261219" />
     <style>
-      html,
-      body {
-        height: 100%;
-        margin: 0;
-      }
-
-      #console {
-        height: 100%;
-        margin: 0;
-        padding: 20px;
-        font-size: 12px;
-        overflow: auto;
-        box-sizing: border-box;
-        font-family: 'Lucida Console', 'Courier New', 'Menlo', monospace;
-        background-color: #131416;
-        color: #c1c2c5;
-      }
+      /* The execution log remains accessible even if dashboard.css fails. */
+      #console {white-space:pre;overflow:auto;font-family:monospace}
     </style>
   </head>
   <body>
-    <pre id="console"></pre>
+    <main class="ms-shell">
+      <header class="ms-top">
+        <div class="ms-brand">
+          <div class="ms-logo" aria-hidden="true">M</div>
+          <div>
+            <h1>MotoSquid <span style="color:#73bfff">Diagnostics</span></h1>
+            <p class="ms-subtitle">Evidence-first execution monitor · v2.0.0</p>
+          </div>
+        </div>
+        <span class="ms-target">PS5 Slim · FW 14.00</span>
+      </header>
+
+      <section class="ms-grid" aria-label="Execution overview">
+        <div class="ms-card ms-status-main" id="ms-status-panel" data-state="idle" aria-live="polite">
+          <div class="ms-kicker">Current result · not verified until proven</div>
+          <h2 id="ms-status">Waiting for execution</h2>
+          <p id="ms-status-desc">The dashboard will classify the results using evidence from the running script.</p>
+          <div class="ms-stats">
+            <div class="ms-stat"><span class="ms-stat-label">Completed rounds</span><strong id="ms-rounds">0 / 90</strong></div>
+            <div class="ms-stat"><span class="ms-stat-label">Userland PID</span><strong id="ms-pid">—</strong></div>
+            <div class="ms-stat"><span class="ms-stat-label">Elapsed time</span><strong id="ms-elapsed">0m 00s</strong></div>
+            <div class="ms-stat"><span class="ms-stat-label">Attempt (session)</span><strong id="ms-attempt">1</strong></div>
+          </div>
+          <div class="ms-progress-labels">
+            <span>Payload round progress</span><span id="ms-progress-label">0% of expected rounds</span>
+          </div>
+          <div class="ms-progress-track"><div id="ms-bar" class="ms-progress-fill" role="progressbar" aria-label="Payload rounds observed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+          <p class="ms-micro">Round progress measures execution, not jailbreak success. A PID alone is userland evidence.</p>
+          <dl class="ms-fields">
+            <div class="ms-field"><dt>Current stage</dt><dd id="ms-stage">Preparing page</dd></div>
+            <div class="ms-field"><dt>Last log activity</dt><dd id="ms-activity">No output</dd></div>
+            <div class="ms-field"><dt>Started</dt><dd id="ms-start">—</dd></div>
+            <div class="ms-field"><dt>Most recent entry</dt><dd id="ms-last">—</dd></div>
+          </dl>
+        </div>
+        <section class="ms-card" aria-label="Execution stages">
+          <div class="ms-section-title"><h2>Execution stages</h2><span class="ms-tag">LIVE EVIDENCE</span></div>
+          <ol class="ms-stages" id="ms-stages">
+            <li><span class="stage-icon">·</span>Starting diagnostics</li>
+          </ol>
+          <p class="ms-help">A completed round or PID does not prove kernel write access. Missing final P722 markers are treated as unverified.</p>
+        </section>
+      </section>
+
+      <div class="ms-two">
+        <section class="ms-card">
+          <div class="ms-section-title"><h2>What was verified</h2><span class="ms-tag">OBSERVED</span></div>
+          <ul class="ms-list" id="ms-evidence"><li>No evidence yet.</li></ul>
+        </section>
+        <section class="ms-card">
+          <div class="ms-section-title"><h2>Still unverified</h2><span class="ms-tag">REQUIRES PROOF</span></div>
+          <ul class="ms-list" id="ms-missing"><li>Awaiting execution.</li></ul>
+        </section>
+      </div>
+
+      <div class="ms-two">
+        <section class="ms-card">
+          <h2>Possible causes</h2>
+          <ul class="ms-list" id="ms-causes"><li>Not diagnosed yet.</li></ul>
+        </section>
+        <section class="ms-card">
+          <h2>Recommended next steps</h2>
+          <ul class="ms-list" id="ms-next"><li>Review the final diagnostic evidence.</li></ul>
+        </section>
+      </div>
+
+      <section class="ms-card" style="margin-top:16px">
+        <div class="ms-section-title"><h2>PS5 Debug Settings check</h2><span class="ms-tag">USER OBSERVATION</span></div>
+        <p class="ms-help" style="margin-top:0">After the attempt, go Home and check the bottom of Settings. Record what you actually see. The dashboard never assumes the menu appeared.</p>
+        <div class="ms-controls" role="group" aria-label="Was Debug Settings visible?">
+          <button type="button" class="ms-btn ms-btn-secondary" id="ms-menu-yes" aria-pressed="false">✓ Menu visible</button>
+          <button type="button" class="ms-btn ms-btn-secondary" id="ms-menu-no" aria-pressed="false">✕ Menu missing</button>
+          <button type="button" class="ms-btn ms-btn-secondary" id="ms-menu-unchecked" aria-pressed="true">Not checked</button>
+        </div>
+        <p class="ms-help">A visible menu is a manual report. Confirmed Success requires positive payload write checks as well.</p>
+      </section>
+
+      <div class="ms-two">
+        <section class="ms-card">
+          <div class="ms-section-title"><h2>Warnings</h2><span class="ms-tag">ATTENTION</span></div>
+          <ul class="ms-list" id="ms-warnings"><li>No warnings recorded.</li></ul>
+        </section>
+        <section class="ms-card">
+          <div class="ms-section-title"><h2>Errors</h2><span class="ms-tag">REPORTED</span></div>
+          <ul class="ms-list" id="ms-errors"><li>No errors recorded.</li></ul>
+        </section>
+      </div>
+
+      <section class="ms-card" style="margin-top:16px">
+        <div class="ms-section-title"><h2>Diagnostics and export</h2><span class="ms-tag" id="ms-log-count">No log entries</span></div>
+        <p class="ms-help" style="margin-top:0">Everything stays in your browser. No external analytics, accounts, or paid services.</p>
+        <div class="ms-controls">
+          <button type="button" class="ms-btn" id="ms-copy">Copy Diagnostics</button>
+          <button type="button" class="ms-btn" id="ms-export">Export Report (.txt)</button>
+          <button type="button" class="ms-btn ms-btn-secondary" id="ms-audit">Audit Files</button>
+        </div>
+        <p class="ms-help" id="ms-action-message" aria-live="polite">PS5 User Guide may not support downloads or clipboard access; a selectable text fallback is provided.</p>
+        <details class="ms-disclosure" id="ms-report-fallback">
+          <summary>Selectable report text</summary>
+          <div class="ms-disclosure-body"><textarea id="ms-report-text" spellcheck="false" aria-label="Full selectable diagnostics report"></textarea></div>
+        </details>
+        <details class="ms-disclosure">
+          <summary>Static resource audit <span class="ms-muted" id="ms-resource-count">Not audited</span></summary>
+          <div class="ms-disclosure-body"><ul class="ms-list" id="ms-resources"><li>Select Audit Files to check script and stylesheet paths.</li></ul></div>
+        </details>
+      </section>
+
+      <details class="ms-disclosure" id="ms-logs">
+        <summary>Technical console log (expand for full output)</summary>
+        <pre id="console" aria-label="Live MotoSquid raw execution log"></pre>
+      </details>
+      <p class="ms-foot">MotoSquid Diagnostics 2.0 · GitHub Pages · Progress and PID are not proof of a kernel exploit.</p>
+    </main>
+
+    <!-- Diagnostic observer executes separately and never modifies exploit logic. -->
+    <script src="dashboard-model.js?v=2.0.0-20261219"></script>
+    <script src="dashboard.js?v=2.0.0-20261219"></script>
     <!-- POC plan selection. payload.js is the clean base chain; probes are
          selected explicitly for a probe session. -->
     <script>
