@@ -142,7 +142,10 @@ function p722Sync(tag, data) {
   p722LastMarker = tag;
   if (tag === 'P722A' || tag === 'P722S' || tag === 'P722F' ||
       tag === 'P722G' || tag === 'P722H' || tag === 'P722L' ||
-      tag === 'P722G2' || tag === 'P722K' || tag === 'P722
+      tag === 'P722G2' || tag === 'P722K' || tag === 'P722$') {
+    p722LocalDiagnostics[tag] = String(data);
+  }
+}
 
 function p722U32(bytes, off) {
   return (bytes[off] | (bytes[off + 1] << 8) | (bytes[off + 2] << 16) | (bytes[off + 3] << 24)) >>> 0;
