@@ -23,8 +23,9 @@
       ['Page loaded',true],['Loader round output observed',r.roundsDone>0],
       ['Expected rounds complete',r.roundsDone>=r.roundsTotal],
       ['Userland PID returned',r.pid!==null],
-      ['TCP 9021 externally verified',false],
-      ['AniketosHEN runtime independently verified',false]
+      ['TCP 9021 reported reachable',r.observations && r.observations.tcp==='yes'],
+      ['Source-rebuilt payload delivered (reported)',r.observations && r.observations.delivery==='yes'],
+      ['Toolbox reported visible',r.menu==='yes']
     ]:[
       ['Page loaded',true],['Payload output observed',r.roundsDone>0],
       ['Expected rounds complete',r.roundsDone>=r.roundsTotal],
@@ -42,6 +43,41 @@
       li.appendChild(mark);li.appendChild(d.createTextNode(data[i][0]));holder.appendChild(li);
     }
   }
+  function renderEvidenceStages(r) {
+    var holder=el('ms-hen-stages');
+    if(!holder || !r.stageEvidence)return;
+    var signature=r.stageEvidence.map(function(x){return x.key+':'+x.state;}).join('|');
+    if(holder.getAttribute && holder.getAttribute('data-signature')===signature)return;
+    while(holder.firstChild)holder.removeChild(holder.firstChild);
+    for(var i=0;i<r.stageEvidence.length;i++) {
+      var entry=r.stageEvidence[i],item=d.createElement('li'),mark=d.createElement('span');
+      mark.className='stage-icon '+(entry.state==='observed'?'yes':entry.state==='reported'||entry.state==='log-reported'?'reported':entry.state==='not-observed'?'no':'wait');
+      mark.textContent=entry.state==='unknown'?'·':entry.state==='not-observed'?'×':'✓';
+      item.appendChild(mark);
+      var label=d.createElement('span');
+      label.textContent=entry.name+' · '+entry.state+' · '+entry.source;
+      item.appendChild(label);holder.appendChild(item);
+    }
+    if(holder.setAttribute)holder.setAttribute('data-signature',signature);
+  }
+  function updateObservationButtons(r) {
+    if(typeof d.querySelectorAll!=='function')return;
+    var choices=d.querySelectorAll('[data-ms-observation]');
+    for(var i=0;i<choices.length;i++) {
+      var button=choices[i],key=button.getAttribute('data-ms-observation');
+      button.setAttribute('aria-pressed',String(!!r.observations && r.observations[key]===button.getAttribute('data-value')));
+    }
+  }
+  function importSupportLog(){
+    var input=el('ms-hen-log');
+    if(!input || !m || typeof m.ingestSupportLog!=='function')return;
+    if(!String(input.value||'').trim()) {
+      put('ms-import-result','Paste external logs before analyzing.');return;
+    }
+    var count=m.ingestSupportLog(input.value);
+    put('ms-import-result','Parsed '+m.support.importedLines+' pasted lines; '+count+' stage markers. Imported text, not independent device verification.');
+    render();
+  }
   function render(){
     if(!m)return;
     var declared=Number(w.POC_ROUNDS);
@@ -50,7 +86,7 @@
     var status=el('ms-status-panel');
     if(status)status.setAttribute('data-state',r.code);
     put('ms-status',r.title);
-    put('ms-status-desc',r.isLoader?'Probe757 is the ELF loader stage. The website cannot confirm the TCP listener or AniketosHEN activation.' :r.code==='confirmed'?'Payload proof and visible Debug Settings are both reported.'
+    put('ms-status-desc',r.isLoader?'Userland is not HEN. Separate TCP, bootstrapper, daemon, and Toolbox evidence must be reported or imported; static hosting cannot confirm these remotely.' :r.code==='confirmed'?'Payload proof and visible Debug Settings are both reported.'
       :r.code==='failed'?'An error or failed payload verification was recorded.'
       :r.code==='partial'?'Userland executed, but Debug Settings unlock is not confirmed.'
       :r.code==='inconclusive'?'Evidence is missing, stale, or contradictory.'
@@ -63,6 +99,8 @@
     put('ms-log-count',r.records.length+' parsed log entries');
     var bar=el('ms-bar');if(bar){bar.style.width=pct+'%';bar.setAttribute('aria-valuenow',String(pct));}
     stages(r);
+    renderEvidenceStages(r);
+    updateObservationButtons(r);
     showList('ms-evidence',r.evidence,'No execution evidence recorded yet.');
     showList('ms-missing',r.missing,'No missing evidence noted.');
     showList('ms-causes',r.causes,'No cause established yet.');
@@ -123,6 +161,18 @@
       '','RESOURCE AUDIT'
     ];
     for(var i=0;i<r.resources.length;i++)out.push((r.resources[i].ok?'PASS ':'FAIL ')+r.resources[i].path+' '+r.resources[i].detail);
+    if(r.isLoader){
+      var external=r.observations||{},stages=r.stageEvidence||[],support=r.support||{};
+      out.push('','EXTERNAL HEN EVIDENCE - ALL USER-REPORTED OR IMPORTED, NOT INDEPENDENTLY VERIFIED');
+      out.push('TCP 9021: '+(external.tcp||'unknown'),
+        'Bootstrapper delivery: '+(external.delivery||'unknown'),
+        'Toolbox observation: '+r.menu);
+      for(var k=0;k<stages.length;k++)out.push(stages[k].name+': '+stages[k].state+' ('+stages[k].source+')');
+      out.push('Imported external lines: '+(support.importedLines||0),
+        'Recognized markers: '+Object.keys(support.markers||{}).join(', '));
+      if(support.excerpts && support.excerpts.length)out.push('Imported excerpts:\n'+support.excerpts.join('\n'));
+      if(support.warnings && support.warnings.length)out.push('Imported warning markers:\n'+support.warnings.join('\n'));
+    }
     out.push('','PAYLOAD DIAGNOSTICS');
     for(var tag in r.diagnostics)if(Object.prototype.hasOwnProperty.call(r.diagnostics,tag))out.push(tag+': '+JSON.stringify(r.diagnostics[tag]));
     out.push('','RAW TECHNICAL LOG',consoleNode?consoleNode.textContent:r.records.map(function(x){return x.line;}).join('\n'));
@@ -182,12 +232,21 @@
     m=new Engine.Model({attempt:attempt,firmware:'14.00',payload:payload,roundsTotal:rounds});
     w.MotoSquidDashboard={model:m,report:makeReport,refresh:render};
     observeLog();
-    [['ms-copy',copy],['ms-export',exportReport],['ms-audit',audit]].forEach(function(pair){
+    [['ms-copy',copy],['ms-export',exportReport],['ms-audit',audit],['ms-import-log',importSupportLog]].forEach(function(pair){
       var n=el(pair[0]);if(n)n.addEventListener('click',pair[1],false);
     });
     ['yes','no','unchecked'].forEach(function(value){
-      var n=el('ms-menu-'+value);if(n)n.addEventListener('click',function(){m.setMenu(value);render();},false);
+      var n=el('ms-menu-'+value);if(n)n.addEventListener('click',function(){if(m.payload==='payload.probe757.js')m.setObservation('toolbox',value==='unchecked'?'unknown':value);else m.setMenu(value);render();},false);
     });
+    if(typeof d.querySelectorAll==='function') {
+      var choices=d.querySelectorAll('[data-ms-observation]');
+      for(var i=0;i<choices.length;i++)(function(button){
+        button.addEventListener('click',function(){
+          m.setObservation(button.getAttribute('data-ms-observation'),button.getAttribute('data-value'));
+          render();
+        },false);
+      })(choices[i]);
+    }
     w.addEventListener('error',function(event){
       if(event&&event.target&&event.target.tagName==='SCRIPT'){
         m.ingestLine('[-] Script load error: '+(event.target.src||'unknown'));
