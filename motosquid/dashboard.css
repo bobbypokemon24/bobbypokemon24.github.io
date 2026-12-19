@@ -67,3 +67,18 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline
 @media (max-width:850px){.ms-grid,.ms-two{grid-template-columns:1fr}.ms-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.ms-shell{padding:12px 10px 32px}.ms-card{padding:15px}.ms-top{align-items:flex-start}.ms-top h1{font-size:19px}.ms-target{white-space:normal;text-align:right}.ms-status-main h2{font-size:22px}.ms-stat strong{font-size:18px}.ms-fields{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.ms-progress-fill{transition:none}.ms-btn:active{transform:none}}
+
+/* HEN external-evidence panel: manual observations and pasted logs are labelled. */
+.ms-evidence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0 18px}
+.ms-evidence-control{min-width:0;border:1px solid #344a66;border-radius:11px;background:var(--surface2);padding:13px}
+.ms-evidence-control h3{margin:0 0 9px;font-size:12px;color:#cfe0f4}
+.ms-evidence-control .ms-controls{margin:0}
+.ms-evidence-stages{margin:12px 0 16px}
+.ms-evidence-stages li{align-items:flex-start;line-height:1.4;overflow-wrap:anywhere}
+.ms-evidence-stages .stage-icon{margin-top:1px}
+.stage-icon.reported{border-color:#8c7444;background:#44351b;color:#ffc46c}
+.stage-icon.no{border-color:#84505c;background:#482431;color:#ff9ba8}
+.ms-log-input{display:block;width:100%;min-height:170px;max-height:420px;resize:vertical;margin:13px 0 9px;padding:12px;background:#0a1727;border:1px solid #48607e;border-radius:10px;color:#e4f1ff;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.ms-log-input::placeholder{color:#7892af}
+.ms-evidence-control .ms-btn{font-size:12px;min-height:38px;padding:8px 10px}
+@media(max-width:600px){.ms-evidence-grid{grid-template-columns:1fr}}
