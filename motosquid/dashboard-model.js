@@ -66,7 +66,7 @@
       this.diag[section] = parseFields(match[2]);
       if (section === 'write checks' || section === 'kernel') this.lastStage = 'Reviewing verification evidence';
     }
-    if (/^\[-\]\s/.test(line) || /(?:STAGE_STOP|STAGE_BOOT|POC_SCRIPT_LOAD|POC_ERR\b|INCONCLUSIVE_TIMEOUT|Failed to load script|Timeout loading script)/.test(line)) {
+    if (/^\[-\]\s/.test(line) || /(?:\bSTAGE_(?:ERROR|FAIL)\b|\bPOC_ERR\b|\bINCONCLUSIVE_TIMEOUT\b|Failed to load script|Timeout loading script)/.test(line)) {
       unique(this.errors, line.slice(0, 220));
     }
     if (/^\[WARN\]|^\[WARNING\]/i.test(line)) unique(this.warnings, line.slice(0, 220));
