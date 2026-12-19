@@ -317,7 +317,7 @@
       exploitVerdict:this.exploitVerdict
     };
   };
-  return { Model: Model, parseFields: parseFields, DEFAULT_ROUNDS: DEFAULT_ROUNDS, VERSION: '2.2.0' };
+  return { Model: Model, parseFields: parseFields, DEFAULT_ROUNDS: DEFAULT_ROUNDS, VERSION: '2.2.1' };
 };
   var api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
