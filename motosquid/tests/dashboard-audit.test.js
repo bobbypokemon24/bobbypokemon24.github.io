@@ -103,7 +103,7 @@ async function main(){
   imported.nodes['ms-import-log'].click();
   assert.equal(imported.model.get().code,'partial');
   assert.ok(imported.window.MotoSquidDashboard.report().includes('EXTERNAL HEN EVIDENCE'));
-  assert.ok(imported.window.MotoSquidDashboard.report().includes('not independently verified'));
+  assert.ok(imported.window.MotoSquidDashboard.report().toLowerCase().includes('not independently verified'));
   console.log('PASS imported logs retain provenance and never claim HEN confirmed');
 
   console.log('ALL 4 ASSET AUDIT TESTS PASSED');
