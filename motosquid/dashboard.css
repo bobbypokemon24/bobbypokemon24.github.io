@@ -1,0 +1,69 @@
+/* MotoSquid diagnostic interface 2.0 – PS5 User Guide / mobile, no external assets */
+:root{color-scheme:dark;--bg:#0a101d;--surface:#131d2e;--surface2:#172437;--text:#f1f6ff;--muted:#a5b8d1;--line:#2a3c56;--blue:#58b4ff;--green:#5fe1ac;--amber:#ffc46c;--red:#ff778f;--radius:15px;}
+*{box-sizing:border-box}
+html,body{min-height:100%;height:auto;margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:15px;line-height:1.5}
+button,textarea{font:inherit}
+button{cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.ms-shell{width:100%;max-width:1200px;margin:auto;padding:22px 20px 60px}
+.ms-top{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:13px 2px 22px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.ms-brand{display:flex;gap:12px;align-items:center}
+.ms-logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(150deg,#3b93d7,#274c9e);box-shadow:0 0 0 1px #5faafa55 inset;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff}
+.ms-top h1{font-size:22px;letter-spacing:-.6px;margin:0;line-height:1.2}
+.ms-subtitle{color:var(--muted);font-size:12px;margin:3px 0 0}
+.ms-target{color:#bbdafa;padding:6px 10px;border:1px solid #2c5378;border-radius:20px;font-size:12px;white-space:nowrap}
+.ms-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr);gap:16px}
+.ms-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:19px;min-width:0}
+.ms-card h2{font-size:15px;margin:0 0 11px;letter-spacing:.1px}
+.ms-card h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.ms-status-main{border-color:#285079;background:linear-gradient(140deg,#172b46 0%,#141e32 70%)}
+.ms-kicker{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--blue)}
+.ms-status-main h2{font-size:25px;line-height:1.2;margin:10px 0}
+.ms-status-main p{color:var(--muted);max-width:65ch;margin:0 0 15px}
+.ms-status-main[data-state="confirmed"]{border-color:#326c53}
+.ms-status-main[data-state="confirmed"] .ms-kicker{color:var(--green)}
+.ms-status-main[data-state="failed"]{border-color:#824359}
+.ms-status-main[data-state="failed"] .ms-kicker{color:var(--red)}
+.ms-status-main[data-state="inconclusive"] .ms-kicker{color:var(--amber)}
+.ms-status-main[data-state="partial"] .ms-kicker{color:var(--amber)}
+.ms-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}
+.ms-stat{background:var(--surface2);border:1px solid #30415c;border-radius:11px;padding:12px}
+.ms-stat-label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}
+.ms-stat strong{display:block;font-size:21px;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ms-progress-labels{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:12px;color:var(--muted)}
+.ms-progress-track{height:9px;border-radius:20px;background:#2b3d57;overflow:hidden;margin:10px 0}
+.ms-progress-fill{height:100%;width:0;background:linear-gradient(90deg,#397ed4,#63c2ff);border-radius:20px;transition:width 160ms linear}
+.ms-micro{font-size:12px;color:var(--muted);margin-top:8px}
+.ms-list{padding:0 0 0 19px;margin:0;color:#d5e3f6;font-size:13px}
+.ms-list li{padding:2px 0;overflow-wrap:anywhere}
+.ms-stages{list-style:none;padding:0;margin:0;display:grid;gap:10px;font-size:13px}
+.ms-stages li{display:flex;gap:9px;align-items:center}
+.stage-icon{width:20px;height:20px;border:1px solid #53647c;border-radius:50%;color:#899db8;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:14px}
+.stage-icon.yes{border-color:#3c866b;background:#174635;color:var(--green)}
+.ms-section-title{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:0 0 12px}
+.ms-section-title h2{margin:0}
+.ms-tag{font-size:11px;color:var(--muted)}
+.ms-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.ms-help{color:var(--muted);font-size:12px;margin:8px 0 0}
+.ms-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ms-field{border-bottom:1px solid #31435c;padding:5px 0 9px;min-width:0}
+.ms-field dt{font-size:11px;color:var(--muted)}
+.ms-field dd{margin:2px 0 0;font-size:14px;overflow-wrap:anywhere}
+.ms-controls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.ms-btn{border-radius:10px;border:1px solid #426389;background:#244666;color:#f1f9ff;padding:10px 13px;min-height:42px;font-size:13px;font-weight:650}
+.ms-btn:hover,.ms-btn:focus-visible{background:#315779}
+.ms-btn-secondary{background:#1b293b;border-color:#3a4d67}
+.ms-btn[aria-pressed="true"]{background:#2d6ba0;border-color:#79c7ff;color:#fff}
+.ms-btn:active{transform:translateY(1px)}
+.ms-disclosure{margin-top:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.ms-disclosure summary{cursor:pointer;padding:15px 18px;font-weight:700;font-size:14px;user-select:none}
+.ms-disclosure[open] summary{border-bottom:1px solid var(--line)}
+.ms-disclosure-body{padding:15px 18px}
+#console{display:block;max-height:440px;min-height:125px;overflow:auto;background:#080f1c;color:#b1d6f1;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:13px;margin:0;white-space:pre;overflow-wrap:normal;overscroll-behavior:contain}
+#ms-report-text{display:block;box-sizing:border-box;width:100%;height:230px;background:#07121e;color:#def1ff;border:1px solid #3b5474;border-radius:10px;padding:11px;font:12px/1.5 ui-monospace,monospace}
+.ms-muted{color:var(--muted)}
+.ms-foot{margin:20px 3px 0;color:var(--muted);font-size:11px;text-align:center}
+.ms-hidden{display:none}
+@media (max-width:850px){.ms-grid,.ms-two{grid-template-columns:1fr}.ms-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.ms-shell{padding:12px 10px 32px}.ms-card{padding:15px}.ms-top{align-items:flex-start}.ms-top h1{font-size:19px}.ms-target{white-space:normal;text-align:right}.ms-status-main h2{font-size:22px}.ms-stat strong{font-size:18px}.ms-fields{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.ms-progress-fill{transition:none}.ms-btn:active{transform:none}}
