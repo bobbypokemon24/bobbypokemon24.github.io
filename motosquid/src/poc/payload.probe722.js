@@ -1615,5 +1615,44 @@ function poc_finish() {
   emit('write checks: G2 match=' + field('P722G2', 'match') +
        ' K verifyOk=' + field('P722K', 'verifyOk') +
        ' K readMatch=' + field('P722K', 'readMatch'));
+  // Read-only post-run snapshot: no added allocations or queries during the
+  // R0-R89 heap-sensitive exploit rounds. These are observations, not retries.
+  const q = p722 && typeof p722 === 'object' ? p722 : null;
+  const num = (value) => typeof value === 'number' && Number.isFinite(value) ? String(value) : '?';
+  const count = (value) => Array.isArray(value) ? String(value.length) : '?';
+  const chosenTail = q && typeof q.p24pg === 'number' && q.p24pg >= 0;
+  const tableChosen = q && typeof q.tbBpg === 'number' && q.tbBpg >= 0;
+  const ready = !!(q && q.exploitReady);
+  const fdCount = q ? count(q.candFds) : '?';
+  const fdHit = q ? num(q.hitFd) : '?';
+  const span = q && q.hitFd >= 0 && q.lastDup >= 0
+    ? (q.hitFd + 43 <= q.lastDup ? 'yes' : 'no') : 'notReached';
+  const reason = !q ? 'snapshot-unavailable'
+    : q.leak === 'none' ? 'no-valid-tail-candidate'
+    : !chosenTail ? 'no-tail-selected'
+    : !tableChosen ? 'table-page-not-selected'
+    : !ready ? 'setup-incomplete'
+    : !q.readSafe ? 'read-safety-not-met'
+    : !q.candFds || q.candFds.length === 0 ? 'no-fd-candidates'
+    : q.hitFd < 0 ? 'fd-probe-no-match'
+    : span === 'no' ? 'fd-range-insufficient'
+    : !q.twentyTwo ? 'table-capacity-insufficient'
+    : q.verifyOk ? 'write-verification-reported' : 'later-verification-not-established';
+  emit('early scan: leakCandidates=' + (q ? count(q.leakCand) : '?') +
+       ' tailSelected=' + (q ? (chosenTail ? 'yes' : 'no') : '?') +
+       ' tableSelected=' + (q ? (tableChosen ? 'yes' : 'no') : '?') +
+       ' tableCandidates=' + (q ? num(q.tbCount) : '?') +
+       ' dupRange=' + (q && q.firstDup >= 0 && q.lastDup >= 0 ? (q.closeEnabled ? 'valid' : 'invalid') : 'unknown') +
+       ' firstDup=' + (q ? num(q.firstDup) : '?') +
+       ' lastDup=' + (q ? num(q.lastDup) : '?'));
+  emit('prerequisites: ready=' + (q ? (ready ? 1 : 0) : '?') +
+       ' readSafe=' + (q ? (q.readSafe ? 1 : 0) : '?') +
+       ' slideSamples=' + (q ? num(q.slideCount) : '?') +
+       ' fdCandidates=' + fdCount +
+       ' hit=' + fdHit +
+       ' fdSpan=' + span +
+       ' tableCapacity=' + (!ready ? 'notReached' : (q.twentyTwo ? 'yes' : 'no')));
+  emit('early reason: code=' + reason + ' source=postrun-snapshot phase=' +
+       (q ? String(q.phase).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30) : 'unknown'));
   emit('result: PID means userland ran; Debug Settings requires verified write.');
 }
