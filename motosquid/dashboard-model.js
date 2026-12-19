@@ -93,6 +93,10 @@
   // Import text only: PS5 GitHub Pages has no socket access, no authenticated
   // device connection, and cannot inspect the HEN runtime itself.
   Model.prototype.ingestSupportLog = function (input) {
+    // Each paste represents one external evidence bundle. Replacing it instead
+    // of accumulating markers prevents a new failed log inheriting a prior run's
+    // successful Toolbox/startup markers.
+    this.support = { importedLines:0, markers:Object.create(null), excerpts:[], warnings:[] };
     var raw = String(input || '').slice(0, 240000);
     var lines = raw.split(/\r?\n/).slice(0, 4000);
     var patterns = [
