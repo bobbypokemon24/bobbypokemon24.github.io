@@ -1,0 +1,74 @@
+{
+  "title": "MotoSquid AniketosHEN 14.00 source-built release manifest",
+  "upstream_repository": "MotoSquid/PS5-14.00-Debug-Menu",
+  "release_tag": "14.00-aniketoshen-source",
+  "release_published_at": "2026-12-19T20:09:45Z",
+  "upstream_release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/tag/14.00-aniketoshen-source",
+  "reported_version": "AniketosHEN v0.04w",
+  "firmware": "14.00",
+  "distribution": "Reference only; no ELFs are mirrored or transmitted by GitHub Pages.",
+  "verification_note": "File hashes and sizes are copied from upstream release asset metadata; this page has NOT downloaded and independently hashed these binaries.",
+  "runtime_note": "Upstream reports successful retail PS5 14.00 execution; this website cannot verify TCP 9021, source-built bootstrapper delivery, daemon startup, Toolbox, or port 9048.",
+  "assets": [
+    {
+      "name": "bootstrapper.elf",
+      "size_bytes": 46488536,
+      "sha256": "d1486196b5eeaf7a92d00ab0e831f4a489cd2e4ddd7bea5d87e56ce6636befd8",
+      "release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/download/14.00-aniketoshen-source/bootstrapper.elf"
+    },
+    {
+      "name": "bootstrapper.elf.lzma",
+      "size_bytes": 8261133,
+      "sha256": "aa86736392e6fce69ff2d9fdaf4551d5a792384a767621a686e1c9613c290d52",
+      "release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/download/14.00-aniketoshen-source/bootstrapper.elf.lzma"
+    },
+    {
+      "name": "AniketosHEN.elf",
+      "size_bytes": 8803888,
+      "sha256": "3fc04728a50cca66bb616b3dcf31c1b6f0a3a196a9e44d037590aed958f25041",
+      "release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/download/14.00-aniketoshen-source/AniketosHEN.elf"
+    },
+    {
+      "name": "daemon.elf",
+      "size_bytes": 23924856,
+      "sha256": "62a1ad922264e10f986caf77f8b510ed2aada85d7a008e85bf7098e5f8458489",
+      "release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/download/14.00-aniketoshen-source/daemon.elf"
+    },
+    {
+      "name": "util.elf",
+      "size_bytes": 16090456,
+      "sha256": "40323039b7f558695a952f6f5af228704ca334713b10f1c404b9caa5c3816c3b",
+      "release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/download/14.00-aniketoshen-source/util.elf"
+    },
+    {
+      "name": "shellui.elf",
+      "size_bytes": 6110256,
+      "sha256": "0a28d55c18db81b4607b513a4355521515312fbefd360c0dfb49357bbda11922",
+      "release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/download/14.00-aniketoshen-source/shellui.elf"
+    },
+    {
+      "name": "onion_elfldr.elf",
+      "size_bytes": 132776,
+      "sha256": "b1e91f03624fb93a21f643e4c7e7d0b99ae0ff02d1ec7c7caa1e21f2c2951105",
+      "release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/download/14.00-aniketoshen-source/onion_elfldr.elf"
+    },
+    {
+      "name": "AniketosHEN-source-1400.patch",
+      "size_bytes": 9339,
+      "sha256": "21854b3b68b166fa1ed3f77ff6d230256be41c48777a02dd0896f40f4949569b",
+      "release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/download/14.00-aniketoshen-source/AniketosHEN-source-1400.patch"
+    },
+    {
+      "name": "BUILD_INFO.md",
+      "size_bytes": 1945,
+      "sha256": "fb553c10df0713404805fde4cbca28c903703d76af3168b09a700cadf5730dab",
+      "release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/download/14.00-aniketoshen-source/BUILD_INFO.md"
+    },
+    {
+      "name": "SHA1SUMS",
+      "size_bytes": 1028,
+      "sha256": "41b1727fddc8a19754177896b844ed6ebe12cdb4a9929d91c575536988be4194",
+      "release_url": "https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/download/14.00-aniketoshen-source/SHA1SUMS"
+    }
+  ]
+}
