@@ -217,7 +217,7 @@
       if (observed.toolbox==='unknown' && this.menu==='unchecked') missing757.push('Home overlay and Toolbox not yet checked on-console');
       if (terminalError) causes757.push('Explicit execution error in console');
       if (stopped) causes757.push(complete ? 'No new launcher output after PID; TCP and HEN stages remain unverified.' : 'No launcher output for at least 30 seconds; execution may be stalled.');
-      if (this.resourceChecks.some(function (r) { return !r.ok; })) causes757.push('At least one local asset check failed');
+      if (this.resourceChecks.some(function (r) { return r.ok === false; })) causes757.push('At least one local asset check failed');
       if (!causes757.length) causes757.push('Browser output does not establish HEN runtime status');
       next757.push('Check the first console error and run-stage output; PID is not loader or HEN proof.');
       next757.push('A separate compatible TCP client is required to send the official bootstrapper.elf over port 9021.');
@@ -273,7 +273,7 @@
       next.push('Review the P722-DIAG section and the first error or warning, if any.');
       next.push('If the page reported PID only, do not treat it as a successful kernel exploit.');
       if (this.menu === 'unchecked') next.push('Check Settings for ★Debug Settings without restarting, then record the result.');
-      if (this.resourceChecks.some(function (r) { return !r.ok; })) next.push('Fix unavailable assets or incorrect GitHub Pages paths before another attempt.');
+      if (this.resourceChecks.some(function (r) { return r.ok === false; })) next.push('Fix unavailable assets or incorrect GitHub Pages paths before another attempt.');
     }
     return {
       code: code, title: title, elapsedMs: elapsed, idleMs: idle, roundsDone: this.roundsDone,
