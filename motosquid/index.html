@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <title>PS5 Galberik Userland</title>
-    <link rel="stylesheet" href="dashboard.css?v=2.0.0-20261219" />
+    <link rel="stylesheet" href="dashboard.css?v=2.1.0-20261219" />
     <style>
       /* The execution log remains accessible even if dashboard.css fails. */
       #console {white-space:pre;overflow:auto;font-family:monospace}
@@ -18,7 +18,7 @@
           <div class="ms-logo" aria-hidden="true">M</div>
           <div>
             <h1>MotoSquid <span style="color:#73bfff">Diagnostics</span></h1>
-            <p class="ms-subtitle">Evidence-first execution monitor · v2.0.0</p>
+            <p class="ms-subtitle">Evidence-first execution monitor · v2.1.0 · <a href="hen.html" style="color:#a9d9ff">Optional AniketosHEN loader research</a></p>
           </div>
         </div>
         <span class="ms-target">PS5 Slim · FW 14.00</span>
@@ -123,12 +123,12 @@
         <summary>Technical console log (expand for full output)</summary>
         <pre id="console" aria-label="Live MotoSquid raw execution log"></pre>
       </details>
-      <p class="ms-foot">MotoSquid Diagnostics 2.0 · GitHub Pages · Progress and PID are not proof of a kernel exploit.</p>
+      <p class="ms-foot">MotoSquid Diagnostics 2.1 · GitHub Pages · Progress and PID are not proof of a kernel exploit.</p>
     </main>
 
     <!-- Diagnostic observer executes separately and never modifies exploit logic. -->
-    <script src="dashboard-model.js?v=2.0.0-20261219"></script>
-    <script src="dashboard.js?v=2.0.0-20261219"></script>
+    <script src="dashboard-model.js?v=2.1.0-20261219"></script>
+    <script src="dashboard.js?v=2.1.0-20261219"></script>
     <!-- POC plan selection. payload.js is the clean base chain; probes are
          selected explicitly for a probe session. -->
     <script>
