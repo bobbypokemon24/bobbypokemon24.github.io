@@ -3,7 +3,7 @@
 ## Official source
 - Release: https://github.com/MotoSquid/PS5-14.00-Debug-Menu/releases/tag/14.00-aniketoshen-source
 - Writeup: https://github.com/MotoSquid/PS5-14.00-Debug-Menu/blob/main/ANIKETOSHEN_14.00.md
-- Source revision published with release: `a06c0c0`.
+- AniketosHEN upstream checkout: `029bca4d67d3f27760f1c92a2c00ea556ff95a26` plus source patch; see BUILD_INFO.md.
 - Official release: source-rebuilt AniketosHEN v0.04w on PS5 firmware 14.00 with stock `elfldr-v0.28` loader from `probe757`. Upstream reports three clean reload tests.
 
 ## What changed in this mirror
