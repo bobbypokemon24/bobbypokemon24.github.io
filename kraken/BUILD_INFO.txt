@@ -1,0 +1,1 @@
+Upstream: MotoSquid/PS5-Kraken-Jailbreak\nCommit: ca31fa0f553fbd52a27df13617c7d082c69f6a16\nBootstrapper SHA1: 4b3cd8595d1c9504cb4f9411bcc2d758ba0576ce\nMode: static GitHub Pages; PS5 direct bootstrapper pull over loopback TCP 9021.\nThis build does not provide DNS interception, server telemetry or a guarantee of jailbreak/HEN success.\n
