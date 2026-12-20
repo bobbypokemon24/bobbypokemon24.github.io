@@ -1,0 +1,56 @@
+name: Build standalone Kraken browser launcher
+on:
+  push:
+    paths:
+      - '.github/workflows/kraken-static.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Retrieve official Inkjet browser assets
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/MotoSquid/PS5-Kraken-Jailbreak.git /tmp/kraken-upstream
+          cp -R /tmp/kraken-upstream/document/en/ps5/. kraken/
+          cp /tmp/kraken-upstream/LICENSE kraken/UPSTREAM-LICENSE
+      - name: Make the browser launcher honest about static hosting
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("kraken/index.html")
+          s=p.read_text()
+          s=s.replace('<div class="sub">Kraken Jailbreak Chain · PS5 14.00–14.10</div>', '<div class="sub">Kraken Jailbreak Chain · PS5 14.00–14.10</div><div role="note" style="margin-top:10px;padding:10px;border:1px solid #9a7748;border-radius:6px;color:#ffe0ad;font-size:12px">Static GitHub Pages edition: the Jailbreak stage is available, but HEN delivery, host beacons and DNS redirection require external infrastructure. HEN is NOT loaded by this page. <a style="color:#9bdeff" href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak">Original LAN setup</a> · <a style="color:#9bdeff" href="../motosquid/">MotoSquid diagnostics</a></div>')
+          s=s.replace('<button id="btn-hen" type="button" hidden disabled>Load HEN</button>', '<button id="btn-hen" type="button" hidden disabled title="HEN requires a LAN host">Load HEN (host required)</button>')
+          p.write_text(s)
+          p=Path("kraken/src/main.js")
+          s=p.read_text()
+          s=s.replace("inkjetSetStatus(`Jailbreak complete — ready to load HEN (pid ${result.verdict}).`, 'ok');", "inkjetSetStatus(`Jailbreak stage reported success (pid ${result.verdict}); HEN requires the upstream LAN host.`, 'ok');")
+          s=s.replace("inkjet.henBtn.hidden = false;", "inkjet.henBtn.hidden = false;")
+          s=s.replace("inkjet.henBtn.disabled = false;", "inkjet.henBtn.disabled = true;")
+          s=s.replace("if (globalThis.HEN_AUTO_LOAD === true) setTimeout(inkjetLoadHen, 250);", "// Static pages cannot load HEN via the Python host.")
+          p.write_text(s)
+          PY
+      - name: Verify referenced browser scripts exist
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("kraken")
+          for path in ["index.html","src/main.js","src/core.js","src/webkit/arw.js","src/native/boot.js","src/native/rop.js","src/native/call.js","src/native/arena.js","src/userland.js","src/poc/payload.probe757.js","src/poc/payload.probe1410.js"]:
+            assert (root/path).is_file(),path
+          print("Kraken static assets present")
+          PY
+      - name: Commit static launcher assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kraken/
+          if ! git diff --cached --quiet; then
+            git commit -m "Deploy upstream Kraken static jailbreak launcher"
+            git push
+          fi
