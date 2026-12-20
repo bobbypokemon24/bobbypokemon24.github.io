@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Kraken / Inkjet PS5 14.00–14.10 launcher information and verified hosting requirements.">
+<meta name="theme-color" content="#080d19">
+<title>Kraken / Inkjet — PS5 14.00–14.10</title>
+<style>
+:root{color-scheme:dark;--bg:#080d19;--card:#121d31;--text:#f1f5ff;--muted:#aebbd1;--accent:#64c7fa;--line:#30435f}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#173451,var(--bg) 70%);color:var(--text);font:16px/1.6 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+main{width:min(800px,calc(100% - 32px));margin:0 auto;padding:32px 0 80px}a{color:#96dcff}nav a{font-size:14px}h1{font-size:clamp(30px,7vw,52px);line-height:1.15;margin:28px 0 12px}h2{font-size:21px;margin:0 0 12px}p{margin:10px 0 20px}.lead{font-size:19px;color:#dce9fc}
+.panel{background:rgba(18,29,49,.95);border:1px solid var(--line);border-radius:16px;padding:22px;margin-top:18px}
+.notice{border-left:4px solid #ffc66e}.status{font-weight:700;color:#ffcf87}.buttons{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0}
+.button{display:inline-block;color:#06121d;background:var(--accent);font-weight:750;padding:12px 18px;border-radius:11px;text-decoration:none}
+.button.secondary{background:#203a54;color:#e9f5ff;border:1px solid #427193}
+ol{padding-left:22px}li{padding:4px 0}code{background:#080e19;padding:2px 6px;border-radius:5px}footer{margin-top:32px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body><main>
+<nav><a href="../">← All exploit hosts</a> · <a href="../motosquid/">Existing MotoSquid diagnostics</a></nav>
+<h1>🦑 Kraken <span style="color:#85ddff">/ Inkjet</span></h1>
+<p class="lead">MotoSquid's PS5 firmware 14.00–14.10 jailbreak launcher, with separate Jailbreak and Load HEN stages.</p>
+<div class="panel notice" role="note">
+<div class="status">Important: GitHub Pages is not a complete Kraken host.</div>
+<p>The upstream Inkjet workflow requires a running Python server for DNS, HTTPS and HEN payload delivery. This static GitHub Pages page is an integration hub, <strong>not</strong> a working one-click jailbreak or HEN loader. Opening it on a PS5 will not start the Kraken chain.</p>
+</div>
+<div class="buttons"><a class="button" href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak">Open official Kraken / Inkjet project</a><a class="button secondary" href="../motosquid/">Open existing MotoSquid host</a></div>
+<div class="panel">
+<h2>Official setup (LAN host required)</h2>
+<ol>
+<li>Download the original Kraken repository from the official project link above onto a computer with Python 3.</li>
+<li>Run <code>host.py</code> on that computer using its LAN IP, as described in the upstream README.</li>
+<li>Set the PS5's primary DNS to the computer's LAN IP and open PS5 User's Guide.</li>
+<li>Use <strong>Jailbreak</strong>, verify the successful result, then use <strong>Load HEN</strong> within the hosted Inkjet interface.</li>
+</ol>
+<p>Upstream requires UDP 53 and TCP 443. Repeated attempts may be necessary. HEN is temporary and must be reapplied after reboot. Follow upstream documentation for firmware-specific details.</p>
+</div>
+<div class="panel">
+<h2>Compatibility and verification</h2>
+<p>Upstream lists firmware <strong>14.00 and 14.10</strong>. Your existing MotoSquid diagnostics site remains separate and unchanged. A PID or progress indicator alone is not evidence of kernel access or confirmed HEN activation.</p>
+<p>This page provides access to the official project, not independently verified device execution.</p>
+</div>
+<footer>Source: <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak">MotoSquid/PS5-Kraken-Jailbreak</a> · Original authors retain credit and licensing. Use only with hardware you own or are authorized to test.</footer>
+</main></body></html>
