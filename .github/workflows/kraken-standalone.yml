@@ -1,0 +1,76 @@
+name: Build standalone Kraken launcher
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kraken-standalone.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kraken-standalone
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Fetch upstream Inkjet and build Pages-compatible launcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/MotoSquid/PS5-Kraken-Jailbreak.git /tmp/kraken-upstream
+          mkdir -p kraken
+          cp -a /tmp/kraken-upstream/document/en/ps5/. kraken/
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, lzma
+          upstream = Path('/tmp/kraken-upstream')
+          archive = upstream/'artifacts/aniketoshen-1400/bootstrapper.elf.lzma'
+          payload = Path('kraken/bootstrapper.elf')
+          payload.write_bytes(lzma.decompress(archive.read_bytes()))
+          expected = (upstream/'artifacts/aniketoshen-1400/bootstrapper.elf.sha1').read_text().strip().split()[0].lower()
+          actual = hashlib.sha1(payload.read_bytes()).hexdigest()
+          if actual != expected:
+              raise SystemExit(f'bootstrapper SHA1 mismatch: {actual} != {expected}')
+          index = Path('kraken/index.html')
+          html = index.read_text()
+          anchor = "window.INKJET_UI = true;"
+          if html.count(anchor) != 1:
+              raise SystemExit('Upstream Inkjet UI marker changed; not deploying unreviewed changes')
+          html = html.replace(anchor, anchor + "\n      window.HEN_AUTOLOAD_URL = 'https://bobbypokemon24.github.io/kraken/bootstrapper.elf';")
+          html = html.replace('<title>Inkjet — PS5 14.00–14.10 Jailbreak Launcher</title>',
+                              '<title>Kraken / Inkjet — PS5 14.00–14.10 Standalone</title>')
+          index.write_text(html)
+          Path('kraken/BUILD_INFO.txt').write_text(
+              f'Upstream: MotoSquid/PS5-Kraken-Jailbreak\\n'
+              f'Commit: {__import__("subprocess").check_output(["git","-C",str(upstream),"rev-parse","HEAD"],text=True).strip()}\\n'
+              f'Bootstrapper SHA1: {actual}\\n'
+              'Mode: static GitHub Pages; PS5 direct bootstrapper pull over loopback TCP 9021.\\n'
+              'This build does not provide DNS interception, server telemetry or a guarantee of jailbreak/HEN success.\\n'
+          )
+          PY
+          test -s kraken/src/main.js
+          test -s kraken/src/poc/payload.probe757.js
+          test -s kraken/src/poc/payload.probe1410.js
+          test -s kraken/bootstrapper.elf
+          grep -q HEN_AUTOLOAD_URL kraken/index.html
+          echo "Static Kraken assets and bootstrapper prepared."
+      - name: Commit verified standalone files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A kraken/
+          if git diff --cached --quiet; then
+            echo 'No Kraken changes to publish.'
+          else
+            git commit -m 'Publish upstream Kraken static launcher and HEN bootstrapper'
+            git push origin HEAD:main
+          fi
