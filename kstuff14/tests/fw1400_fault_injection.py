@@ -135,7 +135,6 @@ static int bind_to_some_cpu(int skip) {
     return simulated_bind_failure ? -1 : 0;
 }
 static int find_current_tss_cpu(void) { return simulated_cpu; }
-static int usleep(unsigned int n) { (void)n; return 0; }
 static void klog_printf(const char* format, ...) { (void)format; }
 static int set_user_gsbase(uint64_t address) { (void)address; return 0; }
 static void run_in_kernel_rop(struct regs* regs, uint64_t chain) {
