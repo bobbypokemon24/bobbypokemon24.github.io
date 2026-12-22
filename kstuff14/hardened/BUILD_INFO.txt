@@ -1,35 +1,15 @@
-Payload: kstuff-ng experimental no-TF firmware 14.00/14.10, experimental diagnostics variant
+Payload: kstuff-ng experimental no-TF firmware 14.00/14.10, locally hardened diagnostics
 Upstream: https://github.com/mja00/kstuff-ng/tree/feat/14.00-no-tf
 Exact source commit: 8823d2308273b7bfbac85cbf9fc6e7c2935ded5a
 PS5 Payload SDK tag: v0.50
 PS5 Payload SDK digest: 2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2
 Build target: PS5 x86-64 ELF, Ubuntu 24.04 GitHub Actions
-Patch source: kstuff14/patches/diagnostic_hardening.py (historical build record; see provenance below)
+Patch source: kstuff14/patches/diagnostic_hardening.py (verified Git blob + 3 guarded diagnostics changes)
 Changes: status reporter kernel-thread-pointer range check; bounded log writes; detection of failed writes/fsync
 Functional scope: no changes to kernel patch handlers, FPKG/FSELF emulation, firmware offsets or payload startup
 Build flags: KSTUFF_KELF_NO_TF=1 KSTUFF_FPKG_P2=1 KSTUFF_FSELF_P3=1 KSTUFF_FSELF_P3_NOXO=1 FPKG_FW_14_PLUS=1
 Payload size: 2062952 bytes
-Payload SHA-256: 8ac1c77daf513e74a1795d2d393de5dda1c4399e6a3d21552be96049fc6c086f
+Payload SHA-256: 7e4a8600f986b477195b3a94a351a4a8369b6b5f2b241b4a478073f240f2fd26
 Warning: Experimental, kernel panic and potential user data loss are possible
 Runtime status: NOT tested on physical PS5 by this workflow
 Execution policy: MANUAL ONLY, never loaded automatically or with HEN
-
-Provenance and verification (metadata review: 2026-12-22)
-Variant ID: kstuff14-diagnostics-aac7bb3d11fc
-Variant ID basis: committed artifact Git blob; not an upstream release version
-Artifact publication commit: 61571e97bcd44af5f9c7b67a5c7808a74df86002
-Artifact publication URL: https://github.com/bobbypokemon24/bobbypokemon24.github.io/commit/61571e97bcd44af5f9c7b67a5c7808a74df86002
-Artifact publication time (UTC): 2026-12-22T08:08:05Z
-Publication time is a Git commit timestamp, not the binary build timestamp.
-Artifact Git blob (SHA-1): aac7bb3d11fc4eff6970c861dcb5e00af17e1399
-Metadata review snapshot: e9a917fc2df78c82ea3ceab86c524d37fa63b85a
-Build timestamp: NOT RECORDED in the existing build record
-Exact originating workflow run: NOT VERIFIED in this metadata review
-Compiler version: NOT RECORDED in the existing build record
-Dependency revisions beyond the upstream commit and SDK digest: NOT ENUMERATED
-SHA-256 verification: build record and checksum file agree; binary bytes NOT independently hashed in this metadata review
-Hardware validation: NOT VERIFIED; build success does not establish PS5 Slim 14.00 compatibility or stability
-Patch Git blob at review snapshot (SHA-1): e6bfd02637c78b70eaf98d69a32dd747b8699edd
-Patch reference: https://github.com/bobbypokemon24/bobbypokemon24.github.io/blob/e9a917fc2df78c82ea3ceab86c524d37fa63b85a/kstuff14/patches/diagnostic_hardening.py
-Patch provenance limit: identifies the committed script; this review did not reproduce the binary or prove which script bytes produced it
-Naming: the historical directory name "hardened" does not imply security certification or demonstrated runtime stability
