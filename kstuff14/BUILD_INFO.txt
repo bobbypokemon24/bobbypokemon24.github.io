@@ -10,3 +10,19 @@ Payload SHA-256: eb323560046e23c43478ef8207e992995d0b312ed0ec938b01aa60ea40bfb96
 Warning: Experimental, kernel panic and potential user data loss are possible
 Runtime status: NOT tested on physical PS5 by this workflow
 Execution policy: MANUAL ONLY, never loaded automatically or with HEN
+
+Provenance and verification (metadata review: 2026-12-22)
+Variant ID: kstuff14-original-2036694beb5f
+Variant ID basis: committed artifact Git blob; not an upstream release version
+Artifact publication commit: 6f34163581b7bf9774a74faed86fc18aa9c8ce0b
+Artifact publication URL: https://github.com/bobbypokemon24/bobbypokemon24.github.io/commit/6f34163581b7bf9774a74faed86fc18aa9c8ce0b
+Artifact publication time (UTC): 2026-12-22T07:56:56Z
+Publication time is a Git commit timestamp, not the binary build timestamp.
+Artifact Git blob (SHA-1): 2036694beb5f2e2d0c1c723cf359234121ff4982
+Metadata review snapshot: e9a917fc2df78c82ea3ceab86c524d37fa63b85a
+Build timestamp: NOT RECORDED in the existing build record
+Exact originating workflow run: NOT VERIFIED in this metadata review
+Compiler version: NOT RECORDED in the existing build record
+Dependency revisions beyond the upstream commit and SDK digest: NOT ENUMERATED
+SHA-256 verification: build record and checksum file agree; binary bytes NOT independently hashed in this metadata review
+Hardware validation: NOT VERIFIED; build success does not establish PS5 Slim 14.00 compatibility or stability
