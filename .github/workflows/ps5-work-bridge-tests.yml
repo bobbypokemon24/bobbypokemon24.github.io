@@ -1,0 +1,28 @@
+name: PS5 Work Bridge - offline safety tests
+
+on:
+  push:
+    paths:
+      - 'ps5-work-bridge/**'
+      - '.github/workflows/ps5-work-bridge-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: ps5-work-bridge/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Static syntax checks
+        run: node --check src/worker.js && node --check tests/worker.test.mjs && node --check ../shortcuts/safari-snapshot.js
+      - name: Offline safety regression tests
+        run: node --test tests/*.test.mjs
