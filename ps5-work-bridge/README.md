@@ -1,6 +1,6 @@
 # PS5 Work Bridge v0.1 — Read-only prototype
 
-**Status: Source implemented in GitHub. Not deployed to Cloudflare; not yet tested on the physical iPhone; ChatGPT Work not connected.**
+**Status: Source implemented in GitHub and Cloudflare deployment configuration fixed. Cloudflare deployment is not verified in this document; not yet tested on the physical iPhone; ChatGPT Work not connected.**
 
 This project is the first safe step toward letting ChatGPT Work interact with a PS5 Slim on firmware 14.00 running AniketosHEN 0.04w. It deliberately **does not control the console**: it publishes snapshots you manually request from your iPhone. No persistent network bridge, proxy to port 5055, game launches, kernel operations, memory edits, payload execution, file operations, save manipulation, or power controls are implemented.
 
@@ -49,8 +49,8 @@ Leave the web server on only while needed. Do not expose the private PS5 IP/port
 
 1. In [Cloudflare Dashboard](https://dash.cloudflare.com/) (Safari), open **Workers & Pages**, select **Create**, and use the **GitHub repository integration** for `bobbypokemon24/bobbypokemon24.github.io`. Cloudflare UI labels can change.
 2. Set **Root directory** to `ps5-work-bridge/worker`. Configure the build/deploy command `npx wrangler deploy` (install dependencies with `npm install` if the integration requires a separate build command). The project already has `package.json` and `wrangler.toml`.
-3. Create a free Workers KV namespace named something like `PS5_SNAPSHOTS`. Copy the namespace **ID** (this is not an access token).
-4. Replace `REPLACE_WITH_YOUR_KV_NAMESPACE_ID` in `worker/wrangler.toml` in GitHub with the real KV ID, and commit. The deployed Worker must see a KV binding named **SNAPSHOTS**. Depending on your dashboard workflow, you can configure the KV binding directly under Worker Settings instead of using `wrangler.toml`—make sure you don't create duplicate conflicting bindings.
+3. **KV is auto-provisioned.** The repository's `worker/wrangler.toml` now contains `[[kv_namespaces]] binding = "SNAPSHOTS"` without a namespace ID. Cloudflare Wrangler v4.45+ can create and bind that KV namespace on deploy. The generated ID stays in your Cloudflare dashboard and is not written to GitHub by cloud-connected builds. Do **not** add a placeholder ID or manually create a duplicate namespace just to make this deployment work.
+4. **Worker name must match.** In your Cloudflare connected build, the selected name was `bobbypokemon24-github-io`. The repository config now uses that exact Worker name. If you later rename the Worker in Cloudflare, change `name` in `wrangler.toml` accordingly. Cloudflare may create an update PR for mismatches.
 5. In Worker **Settings -> Variables and Secrets**, create **three separate encrypted secrets** with independently generated random values, at least 24 characters each:
    - `INGEST_TOKEN` — allows uploading the minimal snapshot; only the iPhone Shortcut needs it.
    - `READ_PASSWORD` — dashboard login; never put it in source code.
@@ -59,6 +59,16 @@ Leave the web server on only while needed. Do not expose the private PS5 IP/port
 7. Stay on Cloudflare's **free** plan. Verify Workers and KV usage quotas in your dashboard; never purchase or upgrade for this prototype.
 
 **Never send these secrets to ChatGPT, paste them into issues, or commit them to GitHub.** If you accidentally expose an ingest token, rotate it in Cloudflare and in the Shortcut.
+
+### Troubleshooting the original Cloudflare deploy failure
+
+The December 22, 2026 build previously failed with **Cloudflare API code 10042** because `wrangler.toml` contained the literal, invalid KV namespace ID `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`. The log also showed a Worker name mismatch (`ps5-work-bridge` versus the name chosen in Cloudflare, `bobbypokemon24-github-io`).
+
+**Both configuration errors are corrected in GitHub**: the Worker name matches, and `SNAPSHOTS` has no ID so the current Wrangler can auto-provision KV. The Git connection should deploy the updated commit automatically; check **Workers & Pages → bobbypokemon24-github-io → Deployments/Builds**. If the next build is still failing, copy only the relevant *error lines* (never secrets).
+
+Once successfully deployed, you should still configure `INGEST_TOKEN`, `READ_PASSWORD`, and `SESSION_KEY` as encrypted Worker secrets. A successful build without those does **not** mean the dashboard will work: it returns `NOT_CONFIGURED` until all three are set.
+
+Cloudflare documentation: [Wrangler automatic provisioning](https://developers.cloudflare.com/workers/wrangler/configuration/#automatic-provisioning) and [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/).
 
 ### Make the iPhone Shortcut
 
