@@ -77,6 +77,24 @@ class PS5Proxy(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _manual_connect_redirect(self) -> None:
+        """PS5Prxy-style HTTP redirect in response to the manual HTTPS CONNECT.
+
+        The PS5 modal browser may follow this instead of initiating a TLS
+        tunnel. Tested only at the HTTP protocol level, not on PS5 14.00.
+        """
+        destination = "http://%s:%d/landing" % (
+            self.server.landing_ip, self.server.server_port
+        )
+        self.send_response(301, "Moved Permanently")
+        self.send_header("Location", destination)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store, max-age=0")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+
     def _landing(self) -> None:
         body = navigation_html()
         self.send_response(200)
@@ -100,10 +118,9 @@ class PS5Proxy(BaseHTTPRequestHandler):
 
         if is_manual(host) and port == 443:
             self.log_message("Intercepted User Guide CONNECT for %s", host)
-            # PS5 modal browser workaround documented in PS5 Developer Wiki:
-            # reply with ordinary HTTP content to HTTPS CONNECT, not a TLS tunnel.
-            # Unconfirmed on this owner's exact PS5 14.00 configuration.
-            self._landing()
+            # PS5Prxy and PSDevWiki describe an ordinary HTTP 301 response
+            # to HTTPS CONNECT, pointing at a non-TLS local landing page.
+            self._manual_connect_redirect()
             return
 
         try:
@@ -155,6 +172,13 @@ class PS5Proxy(BaseHTTPRequestHandler):
             self.send_error(400, "Invalid HTTP proxy target")
             return
 
+        if host == self.server.landing_ip and port == self.server.server_port:
+            if path == "/landing" or path.startswith("/landing?"):
+                self.log_message("Opened local User Guide landing page")
+                self._landing()
+            else:
+                self.send_error(404, "Local proxy route not found")
+            return
         if is_manual(host):
             self.log_message("Intercepted User Guide HTTP request")
             self._landing()
@@ -221,8 +245,9 @@ class LocalProxyServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, addr: tuple[str, int], allowed_client: str):
+    def __init__(self, addr: tuple[str, int], allowed_client: str, landing_ip: str):
         self.allowed_client = allowed_client
+        self.landing_ip = landing_ip
         super().__init__(addr, PS5Proxy)
 
 
@@ -230,17 +255,23 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="PS5 User Guide proxy on an Android (no root required)")
     parser.add_argument("--allow-ip", required=True, help="PS5 LAN IPv4 address (find in PS5 Connection Status)")
     parser.add_argument("--port", type=int, default=8080, help="Android proxy port; default 8080")
+    parser.add_argument("--phone-ip", required=True,
+                        help="Android Wi-Fi IPv4 address, for the local User Guide landing-page redirect")
     parser.add_argument("--bind", default="0.0.0.0", help="Listen IP; default all LAN interfaces")
     args = parser.parse_args()
     permitted = ipaddress.ip_address(args.allow_ip)
-    if permitted.version != 4:
-        parser.error("Use the PS5's IPv4 address")
+    phone = ipaddress.ip_address(args.phone_ip)
+    if permitted.version != 4 or phone.version != 4:
+        parser.error("Use IPv4 addresses for both PS5 and Android")
+    if permitted == phone:
+        parser.error("PS5 and Android must have different local IPv4 addresses")
     if not (1024 <= args.port <= 65535):
         parser.error("Use an unprivileged port between 1024 and 65535")
-    with LocalProxyServer((args.bind, args.port), args.allow_ip) as server:
+    with LocalProxyServer((args.bind, args.port), args.allow_ip, args.phone_ip) as server:
         print("Android PS5 proxy listening on %s:%d" % (args.bind, args.port))
         print("Only PS5 %s is authorized" % args.allow_ip)
         print("User Guide destination:", DESTINATION)
+        print("Android landing page: http://%s:%d/landing" % (args.phone_ip, args.port))
         print("No DNS setting, payload, or PS5 firmware is changed by this program.")
         print("This is an experimental redirect; stop with Ctrl+C.")
         server.serve_forever(poll_interval=0.2)
