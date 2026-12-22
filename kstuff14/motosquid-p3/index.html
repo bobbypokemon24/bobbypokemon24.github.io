@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="color-scheme" content="dark"/>
+<title>kstuff-ng P3 / mprotect — PS5 14.00 experimental</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10151a;color:#e8eef4;font:16px/1.6 system-ui,-apple-system,sans-serif}main{max-width:800px;margin:0 auto;padding:24px 18px 56px}h1{font-size:clamp(25px,5vw,34px);line-height:1.2}h2{font-size:21px}a{color:#8bcefa}p{margin:10px 0 16px}.card{border:1px solid #354655;border-radius:12px;padding:16px;margin:18px 0;background:#19232d}.alert{background:#302417;border-color:#a77d3e}.bad{color:#ffb2a7}.good{color:#a9ffc8}.muted{color:#afbfcb;font-size:14px}code{overflow-wrap:anywhere;color:#bde1fc}.btn{display:inline-block;background:#263f57;color:#fff;text-decoration:none;padding:11px 15px;border:1px solid #5d8faf;border-radius:9px;font:inherit;cursor:pointer}button:disabled{opacity:.6}dt{font-weight:bold}dd{margin:0 0 12px}#check{min-height:28px}footer{font-size:13px;color:#acbcc5;margin-top:30px}
+</style>
+</head>
+<body><main>
+<p><a href="../">← Existing kstuff14 builds</a> · <a href="../../kraken/">Kraken launcher</a></p>
+<h1>kstuff-ng P3 + mprotect</h1>
+<p>Experimental PS5 firmware <strong>14.00</strong> build, pinned to <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/commit/3792bbd4af60b2e3a20929442f8c003cbb0afe0c">MotoSquid/Kraken commit 3792bbd4</a> (December 22, 2026).</p>
+<section class="card alert" role="alert">
+<strong>Risk of console crashes and data loss.</strong>
+<p>Upstream reported functionality on a different retail PS5 14.00 model. This payload is <strong>not tested on your PS5 Slim</strong>, and no firmware 14.00 kernel payload can be guaranteed safe. Back up saves. Avoid repeated loads and do not layer it on top of an already-running kstuff or HEN kernel patcher. A response from the loader alone does not establish successful installation.</p>
+<p><strong>This page does not load, send, or auto-execute any ELF.</strong> The existing kstuff14 ELFs and Kraken launcher are not replaced by this optional build.</p>
+</section>
+<section class="card">
+<h2>Official-source artifact</h2>
+<dl>
+<dt>File</dt><dd><code>kstuff.elf</code> (2,073,600 bytes)</dd>
+<dt>SHA-256</dt><dd><code id="sha">86ef057dfb1bbd787b0c8e8e9d388bb48a9a5ed6f142172c64031a5ba8cdd0d5</code></dd>
+<dt>What changed upstream</dt><dd>P3 fake-SELF emulation and a no-TF <code>SYS_mprotect</code> path for core loading. No local TSS/IDT diagnostic hardening was merged into this build.</dd>
+<dt>Validation</dt><dd>MotoSquid reports retail PS5 14.00 success. This repository independently verifies the exact ELF hash and format at publication. User-device validation: <strong>not performed</strong>.</dd>
+</dl>
+<p><a class="btn" href="./kstuff.elf" download>Download experimental 14.00 ELF</a></p>
+<p class="muted"><a href="./kstuff.elf.sha256">SHA-256 record</a> · <a href="./BUILD_INFO.txt">Build provenance</a> · <a href="./SOURCE-PATCH.patch">Upstream local changes</a> · <a href="./LICENSE">GPL-3.0 license</a></p>
+<p><button class="btn" type="button" id="verify">Verify hosted file checksum</button></p>
+<p id="check" role="status" aria-live="polite">Verification not run. No payload is loaded by this check.</p>
+</section>
+<section class="card">
+<h2>Before considering a device test</h2>
+<p>Read the <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/blob/3792bbd4af60b2e3a20929442f8c003cbb0afe0c/artifacts/kstuff/VERIFICATION.md">upstream verification record</a> and our <a href="../CORE-AUDIT-14.00.md">firmware 14.00 audit</a>. Confirm firmware and the current HEN/kstuff state, and keep a known-good recovery path. Do not interpret an HTTP success or startup banner as proof that every patch works.</p>
+</section>
+<footer>Firmware target: 14.00 only. Upstream evidence applies to another console. This is an optional, manually acquired experimental payload, not a stable release or an automatic Kraken component.</footer>
+</main>
+<script>
+(function(){
+  const button=document.getElementById('verify');
+  const info=document.getElementById('check');
+  const expected='86ef057dfb1bbd787b0c8e8e9d388bb48a9a5ed6f142172c64031a5ba8cdd0d5';
+  button.addEventListener('click',async function(){
+    button.disabled=true;
+    info.className='';
+    info.textContent='Checking downloaded bytes; nothing will be executed…';
+    try{
+      if(!window.crypto || !crypto.subtle) throw Error('Browser SHA-256 API unavailable. Verify the downloaded file using another trusted tool.');
+      const response=await fetch('./kstuff.elf',{cache:'no-store'});
+      if(!response.ok) throw Error('File HTTP '+response.status);
+      const bytes=await response.arrayBuffer();
+      if(bytes.byteLength!==2073600) throw Error('Unexpected ELF size '+bytes.byteLength);
+      const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      const actual=Array.prototype.map.call(hash, b=>b.toString(16).padStart(2,'0')).join('');
+      if(actual!==expected) throw Error('SHA-256 mismatch. Do not use this ELF.');
+      info.className='good';
+      info.textContent='Checksum verified ('+bytes.byteLength+' bytes). This verifies file integrity, not PS5 compatibility.';
+    }catch(error){
+      info.className='bad';
+      info.textContent='Verification unavailable/failed: '+String(error&&error.message||error);
+    }finally{button.disabled=false;}
+  });
+}());
+</script>
+</body></html>
