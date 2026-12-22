@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Apply audited, experimental r0gdb TSS/IDT setup checks to pinned kstuff-ng.
+"""Apply integrated 14.00-only r0gdb fw gate and TSS/IDT checks to pinned kstuff-ng.
 
 PS5 firmware 14.00 only. Requires compiler flag -DKSTUFF_FW1400_ONLY=1.
+Includes checked firmware sysctl query and early 14.00 rejection.
 Does not verify firmware-specific offsets, make kernel writes atomic, or prove
 hardware safety. No published ELF is modified by this script.
 """
@@ -211,10 +212,46 @@ NEW_RESTORE = r"""static void r0gdb_restore_gates(void)
         klog_printf("kstuff-ng: DIAG cleanup restore failures=%d\n", failures);
 }"""
 
+OLD_INIT = """int r0gdb_init(void* ds, int a, int b, uintptr_t c, uintptr_t d)
+{
+    master_fd = a;
+"""
+NEW_INIT = """int r0gdb_init(void* ds, int a, int b, uintptr_t c, uintptr_t d)
+{
+#if defined(KSTUFF_FW1400_ONLY) && KSTUFF_FW1400_ONLY
+    // Fail before changing kernel-access state if firmware is not exactly 14.00.
+    // This does not validate the firmware-specific offsets.
+    if((r0gdb_get_fw_version() >> 16) != 0x1400)
+        return -1;
+#endif
+    master_fd = a;
+"""
+OLD_VERSION = """    unsigned long size = sizeof(mib);
+    unsigned int version = 0;
+    sysctl(mib, 2, &version, &size, 0, 0);
+    return version;
+"""
+NEW_VERSION = """    unsigned int version = 0;
+    unsigned long size = sizeof(version);
+    if(sysctl(mib, 2, &version, &size, 0, 0) != 0
+       || size != sizeof(version))
+        return 0;
+    return version;
+"""
+
 def git_blob_sha(b: bytes) -> str:
     return hashlib.sha1(b"blob " + str(len(b)).encode("ascii") + b"\0" + b).hexdigest()
 
 def transform(src: str) -> str:
+    # Combine the earlier r0gdb_fw1400.py source fix in one pinned pass:
+    # both patches otherwise require the same pristine Git blob.
+    for label, before, after in (
+        ("firmware gate", OLD_INIT, NEW_INIT),
+        ("sysctl firmware query", OLD_VERSION, NEW_VERSION),
+    ):
+        if src.count(before) != 1 or after in src:
+            raise ValueError(label + ": unexpected upstream or previously patched source")
+        src = src.replace(before, after, 1)
     patches = {"gadget": NEW_GADGET, "setup": NEW_SETUP, "restore": NEW_RESTORE}
     if src.count(BEFORE_GLOBAL) != 1 or AFTER_GLOBAL in src:
         raise ValueError("unexpected/reapplied global state")
@@ -229,24 +266,31 @@ def transform(src: str) -> str:
     return src.replace(BEFORE_GLOBAL, AFTER_GLOBAL, 1)
 
 def self_test() -> None:
-    fixture = BEFORE_GLOBAL + "\n" + "".join(start + "\nplaceholder\n" + end + "\n" for _, start, end in ANCHORS)
-    try:
-        transformed = transform(fixture)
-    except ValueError:
-        # Some end/start anchors overlap between adjacent functions.
-        fixture = BEFORE_GLOBAL + "\n" + ANCHORS[0][1] + "\nplaceholder\n" + ANCHORS[0][2] + "\nplaceholder\n" + ANCHORS[1][2] + "\nplaceholder\n" + ANCHORS[2][2] + "\n"
-        transformed = transform(fixture)
+    # Reproduce exact function adjacency including the signature used as an
+    # end anchor of the preceding function.
+    fixture = (
+        BEFORE_GLOBAL + "\n"
+        + ANCHORS[0][1] + "\nplaceholder\n}\n"
+        + "static int find_current_tss_cpu(void)\n{\nplaceholder\n}\n"
+        + ANCHORS[1][1] + "\nplaceholder\n}\n"
+        + ANCHORS[2][1] + "\nplaceholder\n}\n"
+        + ANCHORS[2][2] + "\n"
+        + OLD_INIT + "\n" + OLD_VERSION
+    )
+    transformed = transform(fixture)
     assert "r0gdb_setup_poisoned" in transformed
     assert "r0gdb_original_tss" in transformed
     assert "rollback:" in transformed
     assert "sizeof(og_idt179)" in transformed
     assert "initialize_gadget_stack(gadget_stacks[cpu])" in transformed
+    assert "size != sizeof(version)" in transformed
+    assert transformed.count("!= 0x1400") == 1
     try:
         transform(transformed)
         raise AssertionError("patch must reject a second application")
     except ValueError:
         pass
-    print("PASS: anchored 14.00 TSS/IDT setup patch and reapplication guard")
+    print("PASS: pinned 14.00 fw gate, sysctl, and TSS/IDT transformations")
 
 def main() -> None:
     parser = argparse.ArgumentParser()
