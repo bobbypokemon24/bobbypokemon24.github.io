@@ -95,3 +95,12 @@ The updated [host-only fault harness](tests/fw1400_fault_injection.py) passed **
 The [pinned offline offset-table audit](tests/fw1400_offsets_audit.py) independently parses the 14.00 header, the common offset inventory, and the 14.00 retail ShellCore patch list. [GitHub Actions run 51014405465](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51014405465) passed: **78/78 source inventory definitions accounted for** and **35 retail ShellCore patch sites with no size mismatches or overlaps**. The parsed source names and values are internally consistent. No Sony retail 14.00 executable or memory dump was used to independently validate the actual address bytes, nor was runtime kernel or ShellCore identification validated.
 
 The revised artifact-only [build-validation workflow](../.github/workflows/kstuff14-1400-build-check.yml) now invokes both host tests before building. **Do not label the previous 14.00 ELF as including these new CPU/stack checks**; check the run-specific ELF SHA-256 after the latest build completes.
+
+## Revised firmware 14.00-only compiled artifact — 2026-12-22
+
+[GitHub Actions run 51014515868](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51014515868) completed successfully after applying the new early ROP CPU-index and TSS stack-pointer guards. The workflow first reran **131 host-only fault-injection tests** and the **78-offset / 35-ShellCore-site structural audit**, then compiled and hash-verified the ELF with pinned SDK v0.50. [CI artifact 17528036565](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51014515868/artifacts/17528036565) contains the ELF, SHA256SUMS and build provenance (retention 7 days).
+
+- Revised ELF: `kstuff-14.00-experimental.elf`, **2,062,952 bytes**, SHA-256 **`69edab8584790d02f9064735398b352c883758ce9b126a03c6c23142479a6a1d`**.
+- The artifact ZIP was downloaded and independently checked: its SHA256SUMS matches the embedded ELF's SHA-256, the ELF begins with the expected ELF64 header, and the build's source commit and SDK digest are recorded.
+- Supersedes the earlier source-only compile hash `2e15cb5b17380556899a4004c3814967ece732278127098aeddbdf056ae2f263` as the **newest experimental CI build**. Neither build is a stable release.
+- **No installation, on-device test, GitHub Pages deployment, or change to either published ELF** was performed. Structural offset checks **do not** establish correctness of firmware 14.00 addresses against the real PS5 kernel or ShellCore image.
