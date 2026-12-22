@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>kstuff-ng 14.00 no-TF — experimental manual test</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0e131b;color:#ecf5fc;font:16px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:750px;margin:auto;padding:20px 16px 60px}
+h1{font-size:25px;line-height:1.25}
+h2{font-size:20px}
+.card{border:1px solid #32445a;background:#1b2734;border-radius:13px;padding:18px;margin:14px 0}
+.warning{border-color:#c68d3c;background:#342817}
+strong{font-weight:720}
+label{display:flex;align-items:flex-start;gap:12px;margin:10px 0}
+label input{width:23px;height:23px;flex:none;margin:0}
+button{border:1px solid #4ca4cc;border-radius:8px;background:#174b67;color:#fff;font:inherit;font-weight:700;padding:13px 17px;cursor:pointer;min-height:50px}
+button:disabled{opacity:.5;cursor:default}
+a{color:#83d8ff}
+pre{background:#0a1119;border:1px solid #294057;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;max-height:320px;overflow:auto}
+small,.muted{color:#aebdcc}
+.ok{color:#98e2b0}.warn{color:#ffd18a}.err{color:#ff9999}
+hr{border:0;border-top:1px solid #32445a}
+</style>
+</head>
+<body><main>
+<h1>kstuff-ng 14.00 no-TF</h1>
+<p><strong>Experimental, manual-only diagnostic launcher.</strong> Intended for a PS5 browser after the existing jailbreak has succeeded. This page never executes a payload automatically.</p>
+<section class="card warning" role="alert">
+  <h2>Important: kernel panic and data-loss risk</h2>
+  <p>Firmware 14.xx support is experimental and is not covered by the official stable kstuff-ng release. Even a successful patch notice does not prove FPKGs work. Kernel panics, freezes and firmware recovery are possible; backup important saves first.</p>
+  <p><strong>Do not load this on top of AniketosHEN or another kstuff.</strong> Launch from a fresh boot with the Kraken jailbreak and ELF loader only. Do not start HEN or enable automatic kstuff in between.</p>
+  <p><a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/issues/5">Known PS5 recovery risk</a> ·
+  <a href="https://github.com/mja00/kstuff-ng/tree/feat/14.00-no-tf">Experimental upstream source</a></p>
+</section>
+<section class="card">
+<h2>Verified build identity</h2>
+<dl>
+<dt>Source</dt><dd><a href="https://github.com/mja00/kstuff-ng/commit/8823d2308273b7bfbac85cbf9fc6e7c2935ded5a">mja00/kstuff-ng, commit 8823d230</a></dd>
+<dt>Firmware target</dt><dd>14.00–14.10 experimental path</dd>
+<dt>Build flags</dt><dd><code>KSTUFF_KELF_NO_TF=1, KSTUFF_FPKG_P2=1, KSTUFF_FSELF_P3=1, KSTUFF_FSELF_P3_NOXO=1, FPKG_FW_14_PLUS=1</code></dd>
+</dl>
+<p><a href="./kstuff.elf" download>Download verified kstuff.elf</a> · <a href="./kstuff.elf.sha256">SHA-256</a> · <a href="./BUILD_INFO.txt">Build information</a></p>
+<p id="asset-check" class="muted">Checking if the verified ELF is published…</p>
+</section>
+<section class="card">
+<h2>Manual PS5 test</h2>
+<p>Step 1: Fresh normal boot. Use your existing <a href="../kraken/">Kraken launcher</a> to jailbreak, but <strong>do not select Load HEN</strong>. Confirm ★Debug Settings is present and the ELF loader is reachable.</p>
+<p>Step 2: Open <strong>this page on the PS5 browser</strong>, not Safari on your iPhone. 127.0.0.1 means the *device opening this page*; on an iPhone it would point to the iPhone.</p>
+<p>Step 3: Confirm these statements before a single send. Your confirmation doesn't verify console state automatically.</p>
+<form id="checklist">
+<label><input type="checkbox" id="fw"> My console is firmware 14.00 or 14.10, and I have backed up important data.</label>
+<label><input type="checkbox" id="jb"> The Kraken jailbreak is complete and ★Debug Settings is visible.</label>
+<label><input type="checkbox" id="nohen"> I have NOT loaded AniketosHEN or any other kstuff since this boot.</label>
+<label><input type="checkbox" id="manual"> I understand this is an experimental kernel payload and I will send it only once.</label>
+</form>
+<p><button id="send" disabled>Send experimental kstuff once (PS5 only)</button></p>
+<p><strong id="status" class="warn" role="status">Not armed. No request sent.</strong></p>
+<p class="muted">A timeout, HTTP error or browser/network error does NOT prove the payload failed; it might already be running. Do not retry automatically. Check your TV and logs first.</p>
+<pre id="log">No diagnostics yet.</pre>
+</section>
+<section class="card">
+<h2>What counts as a result?</h2>
+<p>A message containing <code>FPKG patch installed successfully</code> means the patch installation stage reported success. It does <strong>not</strong> prove any actual FPKG title can mount or launch.</p>
+<p>If you see <code>ps5-kstuff is already loaded</code>, stop: another instance is active. If the console freezes, do not repeatedly send the payload or run additional kernel patchers. Prefer normal PS5 shutdown when responsive, and preserve the on-screen error/log details.</p>
+<p>This test page cannot query the kernel, confirm a patch, or tell whether the console will boot safely after a crash. Report the exact loader response and any PS5 notification rather than guessing from a network error.</p>
+</section>
+</main>
+<script>
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+const boxes=["fw","jb","nohen","manual"].map($);
+const send=$("send"), status=$("status"), log=$("log"), check=$("asset-check");
+let artifactReady=false, sent=false, started=false;
+const url=new URL("./kstuff.elf",location.href).href;
+const println=(str)=>{log.textContent+=(log.textContent==="No diagnostics yet."?"":"\n")+new Date().toISOString()+" "+String(str).slice(0,900);};
+const update=()=>{send.disabled=sent||started||!artifactReady||!boxes.every(x=>x.checked);};
+boxes.forEach(x=>x.addEventListener("change",update));
+async function verifyAsset(){
+  try{
+    const r=await fetch("./kstuff.elf",{method:"HEAD",cache:"no-store"});
+    const type=(r.headers.get("content-type")||"").toLowerCase();
+    const size=Number(r.headers.get("content-length")||"0");
+    if(!r.ok||size<100000||type.includes("text/html")){
+      check.textContent="ELF not published or cannot be verified by HEAD yet. The send button remains disabled.";
+      return;
+    }
+    const s=await fetch("./kstuff.elf.sha256",{cache:"no-store"});
+    const hash=(await s.text()).trim();
+    if(!s.ok||!/^[0-9a-f]{64}\s+kstuff\.elf$/i.test(hash)){
+      check.textContent="SHA-256 file missing or invalid; the send button remains disabled.";
+      return;
+    }
+    artifactReady=true;
+    check.textContent="Published ELF and SHA-256 file detected ("+size+" bytes). Compare the hash to BUILD_INFO before running.";
+    check.className="ok";
+  }catch(e){check.textContent="Could not check artifact; no send permitted.";}
+  update();
+}
+send.addEventListener("click",()=>{
+  if(send.disabled||sent||started)return;
+  // Confirm PS5 runtime again; the page cannot inspect the actual kernel state.
+  if(!confirm("FINAL CHECK: Fresh boot, Kraken jailbreak only, NO AniketosHEN/kstuff, data backed up. Send the experimental ELF exactly ONCE to THIS device's local loader?"))return;
+  started=true;sent=true;update();
+  status.textContent="Single request started. Check PS5 notifications. Do NOT retry based solely on browser response.";
+  println("Manual send initiated. Build URL: "+url);
+  const target="http://127.0.0.1:9021/?uri="+encodeURIComponent(url)+"&t="+Date.now();
+  try {
+    const x=new XMLHttpRequest();
+    x.open("GET",target,true);
+    x.timeout=90000;
+    x.onload=()=>{
+      const body=String(x.responseText||"").slice(0,6000);
+      println("HTTP "+x.status+"; response bytes "+body.length+"\n"+body.slice(0,2200));
+      const ready=/FPKG patch installed successfully/i.test(body);
+      status.textContent=ready?
+        "Loader response contains an FPKG patch success marker. Verify on TV; game launch still untested.":
+        "Loader response received, result unverified. Check the PS5 before doing anything else.";
+      status.className=ready?"ok":"warn";
+    };
+    x.onerror=()=>{println("Browser/network error; request may already have reached loader.");status.textContent="Outcome unknown (browser error). Do not resend.";status.className="warn";};
+    x.ontimeout=()=>{println("Timed out. Outcome unknown; request may have been accepted.");status.textContent="Outcome unknown (timeout). Do not resend.";status.className="warn";};
+    x.send();
+  }catch(e){println("Browser exception: "+String(e?.message||e).slice(0,250));status.textContent="Outcome unknown; do not resend.";status.className="warn";}
+});
+verifyAsset();
+})();
+</script>
+</body></html>
