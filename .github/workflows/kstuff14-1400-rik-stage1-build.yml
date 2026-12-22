@@ -145,7 +145,7 @@ jobs:
           readelf -h kstuff.elf | grep -q 'Class:[[:space:]]*ELF64'
           readelf -h kstuff.elf | grep -q 'Machine:[[:space:]]*Advanced Micro Devices X86-64'
           strings src/core/r0gdb.o | grep -q 'kstuff-ng: DIAG SET_FAIL rollback incomplete='
-          strings src/core/r0gdb.o | grep -q 'RIK_STAGE1 restore attempted'
+          strings src/core/r0gdb.o | grep -q 'RIK_STAGE1 RESTORE_VERIFIED'
           echo 'PASS: 14.00-only RIK stage1 ELF compiled, no INT9 / malloc in stage1 path'
 
       - name: Verify build artifact and capture provenance
