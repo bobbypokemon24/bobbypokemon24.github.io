@@ -123,6 +123,7 @@
         background-color: #131416;
         color: #c1c2c5;
       }
+      #status.warn { color:#ffd28b; }
     </style>
   </head>
   <body>
@@ -146,6 +147,11 @@
         style="border:1px solid #d29d56;border-radius:8px;padding:12px;margin:12px 0;color:#ffe9c9;background:#2f251b;font:13px/1.5 system-ui,sans-serif">
         <strong>HEN handoff: check the result before retrying</strong>
         <p id="hen-diagnostic-detail">No HEN handoff attempted in this session.</p>
+        <div id="hen-observation-controls" style="margin:10px 0">
+          <button type="button" id="hen-confirm-visible">I see AniketosHEN on Home</button>
+          <button type="button" id="hen-confirm-missing">I checked; Toolbox not visible</button>
+        </div>
+        <p id="hen-observation-result">No device observation recorded for this session.</p>
         <p>After any uncertain result, check the Home screen for Toolbox. A browser/network error does NOT prove that the HEN payload was not received.</p>
         <a id="hen-direct-link" hidden rel="noreferrer" style="color:#9fdcff"
            href="#hen-direct-disabled">Optional direct loader navigation (advanced; one manual attempt)</a>
