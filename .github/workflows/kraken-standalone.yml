@@ -115,7 +115,27 @@ jobs:
                   raise SystemExit('Broken local script reference: '+reference)
           print('Verified pinned SHA, HEN hash, ELF header, warnings, launcher modes, local scripts and assets.')
           PY
+          # Apply the reviewed GitHub Pages-only HEN safety overlay after
+          # upstream assets are copied. Leave jailbreak/ROP/payload files intact.
+          python3 -m py_compile kraken/tools/apply_hen_safety.py
+          python3 kraken/tools/apply_hen_safety.py
           node --check kraken/src/main.js
+          # Reject accidental auto-retries and missing manual recovery UI.
+          python3 - <<'PY'
+          from pathlib import Path
+          main = Path('kraken/src/main.js').read_text(encoding='utf-8')
+          html = Path('kraken/index.html').read_text(encoding='utf-8')
+          assert 'function inkjetUseExistingJailbreak()' in main
+          assert 'function inkjetHenHandoffDetail(' in main
+          assert 'setTimeout(attempt, 600)' not in main
+          assert "tries < 20" not in main
+          assert 'btn-existing-jb' in html
+          assert 'hen-direct-link' in html
+          assert 'window.AUTO_JAILBREAK = false;' in html
+          assert 'window.HEN_AUTO_LOAD = false;' in html
+          assert "window.HEN_AUTOLOAD_URL = 'https://bobbypokemon24.github.io/kraken/bootstrapper.elf'" in html
+          print('PASS: manual HEN recovery, one-shot delivery and explicit unverified status')
+          PY
           node --check kraken/src/poc/payload.probe757.js
           node --check kraken/src/poc/payload.probe1410.js
           node --check kraken/src/webkit/arw.js
