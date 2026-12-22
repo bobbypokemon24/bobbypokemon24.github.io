@@ -120,3 +120,11 @@ An exact-source staged RIK diagnostic was added at [`patches/rik_probe_fw1400.py
 - **No physical PS5 test occurred**, no 14.00 retail kernel bytes were independently validated, and the two existing published ELF files remain unchanged.
 
 Interpret the stage-1 output using [`RIK-STAGE1-14.00-VALIDATION.md`](RIK-STAGE1-14.00-VALIDATION.md), not as an indication that a jailbreak or FPKG/FSELF support is operational.
+
+## Stage 1 restore-readback validation — 2026-12-22
+
+The firmware-14.00-only `rik_probe_fw1400.py` source patch now substitutes a verification-returning `r0gdb_restore_gates()` for the Stage 1 diagnostic build. It reads back and compares the saved IST pointers across the target TSS entries and the three IDT gates. It logs `RESTORE_VERIFIED` only on matching readbacks; errors produce `RESTORE_FAILED`, keep a poisoned-setup latch, and return a nonzero result to Stage 1.
+
+[Source-validation CI run 51020669921](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51020669921) passed **133 fault-injection cases**, including incorrect-success write reports and short restoration reads. [Cross-compile CI run 51021169464](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51021169464) passed and uploaded [artifact 17529514138](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51021169464/artifacts/17529514138). Independent local verification of downloaded bytes: **2,013,800-byte** x86-64 ELF, SHA-256 `7eb6d99329355f920123b013ef4b1cc0234f6bd5f2e9a7003280b9d112f05bfd`; ZIP SHA-256 `9b1cfa25003bf1145f214296a45f58897195ef1b60778647d8d7c48a0d85d5b1`. The restore success and failure strings are present.
+
+**Warning:** No PS5 hardware testing was performed. Readback does not establish that firmware 14.00 offsets are accurate, that other privileged state was untouched, or that the system can safely retry after any failure. Published ELFs remain unchanged.
