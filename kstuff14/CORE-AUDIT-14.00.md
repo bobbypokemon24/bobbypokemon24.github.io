@@ -85,3 +85,13 @@ Added [`tests/fw1400_fault_injection.py`](tests/fw1400_fault_injection.py), whic
 The initial CI attempt (run #51013449965) failed solely because a harness stub was unused with `-Werror`; the unused stub was removed and the succeeding run passed. The patched PS5 source itself was **not modified** in this follow-up, and the previously compiled 14.00 ELF remains unchanged.
 
 **Boundaries:** The harness models synchronous partial copyin/copyout failures but **cannot** reproduce hardware concurrency, interrupt delivery, kernel scheduling, asynchronous panics, actual firmware offsets, privileged stack transitions, or true exploit side effects. The mocked `run_in_kernel_rop` is not real kernel execution. Hardware stability and FPKG/FSELF functionality remain unverified.
+
+## 14.00 offset/first-ROP-call follow-up — 2026-12-22
+
+The pinned source patch [`r0gdb_tss_idt_fw1400.py`](patches/r0gdb_tss_idt_fw1400.py) now checks that the CPU index returned just before the first ROP call is in `[0, R0GDB_CPU_COUNT)`, and that TSS `rsp0` is a canonical, sufficiently high kernel-half pointer before forming a chain at `(rsp0 - 0x2000)`. These are **preflight checks, not proof that the RSP0 points to mapped/writable memory**. The original published ELF does not have these new guards.
+
+The updated [host-only fault harness](tests/fw1400_fault_injection.py) passed **131/131** deterministic tests in [GitHub Actions run 51014061857](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51014061857), including seven added CPU, TSS stack and short-copyout cases. No kernel code was executed.
+
+The [pinned offline offset-table audit](tests/fw1400_offsets_audit.py) independently parses the 14.00 header, the common offset inventory, and the 14.00 retail ShellCore patch list. [GitHub Actions run 51014405465](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51014405465) passed: **78/78 source inventory definitions accounted for** and **35 retail ShellCore patch sites with no size mismatches or overlaps**. The parsed source names and values are internally consistent. No Sony retail 14.00 executable or memory dump was used to independently validate the actual address bytes, nor was runtime kernel or ShellCore identification validated.
+
+The revised artifact-only [build-validation workflow](../.github/workflows/kstuff14-1400-build-check.yml) now invokes both host tests before building. **Do not label the previous 14.00 ELF as including these new CPU/stack checks**; check the run-specific ELF SHA-256 after the latest build completes.
