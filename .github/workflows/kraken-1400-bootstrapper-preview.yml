@@ -1,0 +1,70 @@
+name: Kraken 14.00 newer upstream bootstrapper integrity check (CI artifact only)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kraken-1400-bootstrapper-preview.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kraken-1400-bootstrapper-preview
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      UPSTREAM_REPO: MotoSquid/PS5-Kraken-Jailbreak
+      UPSTREAM_SHA: 3792bbd4af60b2e3a20929442f8c003cbb0afe0c
+      LZMA_GIT_BLOB: ca6286156c5079f97682f779d2f8e5bf19b4f8fc
+      ELF_SHA1: 8c9efcc4341ddda0cbd9c26cfbef48c92cde47e4
+      ELF_BYTES: 46504920
+    steps:
+      - name: Checkout metadata
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch pinned 14.00 upstream HEN bootstrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kraken-preview"
+          url="https://raw.githubusercontent.com/$UPSTREAM_REPO/$UPSTREAM_SHA/artifacts/aniketoshen-1400/bootstrapper.elf.lzma"
+          curl --fail --location --retry 3 "$url" -o "$RUNNER_TEMP/bootstrapper.elf.lzma"
+          actual_blob="$(git hash-object "$RUNNER_TEMP/bootstrapper.elf.lzma")"
+          test "$actual_blob" = "$LZMA_GIT_BLOB" || { echo 'Unexpected compressed source Git blob'; exit 1; }
+          echo 'PASS: pinned upstream compressed artifact identity verified'
+      - name: Unpack and independently validate bootstrapper ELF
+        shell: bash
+        run: |
+          set -euo pipefail
+          xz --format=lzma --decompress --stdout "$RUNNER_TEMP/bootstrapper.elf.lzma" > "$RUNNER_TEMP/kraken-preview/bootstrapper.elf"
+          test "$(wc -c < "$RUNNER_TEMP/kraken-preview/bootstrapper.elf" | tr -d '[:space:]')" = "$ELF_BYTES"
+          printf '%s  %s\n' "$ELF_SHA1" "$RUNNER_TEMP/kraken-preview/bootstrapper.elf" | sha1sum --check
+          readelf -h "$RUNNER_TEMP/kraken-preview/bootstrapper.elf" | grep -Eq 'Class:[[:space:]]*ELF64'
+          readelf -h "$RUNNER_TEMP/kraken-preview/bootstrapper.elf" | grep -Eq 'Machine:[[:space:]]*Advanced Micro Devices X86-64'
+          (cd "$RUNNER_TEMP/kraken-preview" && sha256sum bootstrapper.elf > SHA256SUMS && sha256sum --check SHA256SUMS)
+          {
+            echo "Source: https://github.com/$UPSTREAM_REPO/commit/$UPSTREAM_SHA"
+            echo "Workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo 'Target: PS5 firmware 14.00 - experimental AniketosHEN bootstrapper'
+            echo 'Upstream tag: v1.1.0 branch main post-release'
+            echo "Compressed source Git blob: $LZMA_GIT_BLOB"
+            echo "Decoded ELF SHA-1: $ELF_SHA1"
+            echo "Decoded bytes: $ELF_BYTES"
+            echo 'Hardware validation: NOT PERFORMED'
+            echo 'Published Kraken launcher and existing bootstrapper.elf: UNCHANGED'
+            cat "$RUNNER_TEMP/kraken-preview/SHA256SUMS"
+          } > "$RUNNER_TEMP/kraken-preview/BUILD_INFO.txt"
+          echo 'PASS: newer 14.00 HEN bootstrapper unpacked, hash-checked and structurally validated'
+      - name: Upload review-only artifact (never publish to GitHub Pages)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kraken-1400-newer-hen-preview
+          path: ${{ runner.temp }}/kraken-preview/
+          retention-days: 7
+          if-no-files-found: error
