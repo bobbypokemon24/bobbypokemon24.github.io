@@ -41,6 +41,11 @@ panel = """
            HEN remains experimental and has unresolved Safe Mode/data-loss reports.</p>
       </section>"""
 html = html.replace(panel_anchor, panel_anchor + panel, 1)
+# Unverified browser responses are not terminal failures: use amber, not red.
+style_anchor = "    </style>"
+if html.count(style_anchor) != 1:
+    raise SystemExit("Unexpected Inkjet stylesheet; refusing overlay")
+html = html.replace(style_anchor, "      #status.warn { color:#ffd28b; }\n" + style_anchor, 1)
 index.write_text(html, encoding="utf-8")
 
 source = main.read_text(encoding="utf-8")
@@ -86,8 +91,9 @@ function inkjetObserveHenMissing() {
   // Absence of a visible Toolbox does not prove HEN is inactive.
   inkjet.henUserConfirmed = false;
   if (inkjet.henBtn) {
-    inkjet.henBtn.disabled = !inkjet.jailbroken;
-    inkjet.henBtn.textContent = 'Load HEN (manual retry)';
+    // Never unlock a second HEN send while the first is still pending.
+    inkjet.henBtn.disabled = inkjet.henBusy || !inkjet.jailbroken;
+    inkjet.henBtn.textContent = inkjet.henBusy ? 'HEN request pending — check Home' : 'Load HEN (manual retry)';
   }
   inkjetSetStatus('Toolbox not visible (your observation). HEN runtime status is still unknown; a retry is optional and risky.', 'warn');
   const result = document.getElementById('hen-observation-result');
@@ -113,8 +119,7 @@ function inkjetHenHandoffDetail(message, url, offerDirect) {
 function inkjetLoadHenUrl(url) {
   if (inkjet.henBusy || inkjet.henUserConfirmed) return;
   inkjetSetHenBusy(true);
-  const panel = document.getElementById('hen-guide');
-  if (panel) panel.hidden = true;
+  inkjetHenHandoffDetail('One HEN request has been initiated. Check Home for the Toolbox; do not send again based only on the browser result.', url, false);
   inkjetSetStatus('HEN handoff requested once. Do not press Load HEN again until you check Home.', 'busy');
   let settled = false;
   const target = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(url) + '&t=' + Date.now();
@@ -123,7 +128,7 @@ function inkjetLoadHenUrl(url) {
     xhr.open('GET', target, true);
     xhr.timeout = 120000;
     xhr.onload = function () {
-      if (settled) return;
+      if (settled || inkjet.henUserConfirmed) return;
       settled = true;
       const text = String(xhr.responseText || '');
       const bootDone = text.indexOf('boot step: done') >= 0;
@@ -132,6 +137,10 @@ function inkjetLoadHenUrl(url) {
         '|body=' + text.length + '|boot=' + (bootDone ? 1 : 0) + '|welcome=' + (welcome ? 1 : 0));
       if (bootDone || welcome) {
         inkjetSetHenReady('HEN startup marker received from loader. Return to Home to check Toolbox.');
+        if (inkjet.henBtn) {
+          inkjet.henBtn.disabled = true;
+          inkjet.henBtn.textContent = 'Check Toolbox on Home';
+        }
         inkjetHenHandoffDetail('The loader response contained a HEN startup marker. Console Toolbox is still unverified until you see it on Home. Select I see AniketosHEN after checking.', url, false);
       } else {
         inkjetHenUnverified('HEN response unverified (HTTP ' + xhr.status + '). Check Home before another request.');
@@ -139,14 +148,14 @@ function inkjetLoadHenUrl(url) {
       }
     };
     xhr.onerror = function () {
-      if (settled) return;
+      if (settled || inkjet.henUserConfirmed) return;
       settled = true;
       inkjetReport('HEN_PULL', 'single=1|outcome=browser-error');
       inkjetHenUnverified('HEN response unverified: browser/network error. The loader may have received the request.');
       inkjetHenHandoffDetail('Browser error. HTTPS-to-local-HTTP, access controls, or loader connectivity may be involved. The request might already have reached the PS5. Check Home before using the optional direct link.', url, true);
     };
     xhr.ontimeout = function () {
-      if (settled) return;
+      if (settled || inkjet.henUserConfirmed) return;
       settled = true;
       inkjetReport('HEN_PULL', 'single=1|outcome=timeout');
       inkjetHenUnverified('HEN response unverified: timeout. The payload may have reached your console.');
@@ -154,7 +163,7 @@ function inkjetLoadHenUrl(url) {
     };
     xhr.send();
   } catch (error) {
-    if (settled) return;
+    if (settled || inkjet.henUserConfirmed) return;
     settled = true;
     inkjetHenUnverified('HEN result unknown: browser could not confirm whether the request was sent.');
     inkjetHenHandoffDetail('Browser raised ' + String((error && error.name) || 'an error') +
