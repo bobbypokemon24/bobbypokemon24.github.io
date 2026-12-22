@@ -1,0 +1,32 @@
+name: Validate pinned Kraken 14.00 standalone launcher (no deployment)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/kraken-1400-static-audit.yml'
+      - 'kraken/tools/test_static_release.js'
+      - 'kraken/tools/test_hen_safety.js'
+      - 'kraken/index.html'
+      - 'kraken/src/**'
+      - 'kraken/BUILD_INFO.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate published Kraken 14.00 release invariants
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check kraken/tools/test_static_release.js
+          node kraken/tools/test_static_release.js
+          node kraken/tools/test_hen_safety.js
+          echo 'PASS: Kraken source/assets verified; no console contact, payload execution, or deployment'
