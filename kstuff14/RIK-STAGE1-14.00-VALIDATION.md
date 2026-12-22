@@ -35,3 +35,11 @@ Only stage 1 is compiled in `.github/workflows/kstuff14-1400-rik-stage1-build.ym
 - `kstuff14-1400-rik-stage1-build.yml`: builds only stage 1 against a pinned upstream commit and SDK, uploads an expiring CI artifact, and **never pushes an ELF to GitHub Pages**.
 
 **Limits:** CI cannot validate the retail kernel bytes, actual TSS/IDT layout, live interrupt behavior, physical hardware stability or FPKG/FSELF functionality.
+
+## First stage-1 CI build (source-and-binary verification only)
+
+[Run 51016804557](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51016804557) completed successfully on December 22, 2026. [CI artifact 17529387568](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51016804557/artifacts/17529387568) contains `kstuff-14.00-rik-stage1-experimental.elf` (2,013,800 bytes, SHA-256 `bede377a7d4d1f0cf377d12e508d87ace54c0043458a620d2ed0e75db4e935cc`), SHA256SUMS and BUILD_INFO.txt. The downloaded bundle's checksums and ELF format were independently checked.
+
+This diagnostic does not call the later RIK INT9/ROP sequence or the `r0gdb_kmalloc` function, but stage 1 **still runs early bootstrap code, a `kekcall` check, and the socket-backed `kmalloc` inside `r0gdb_setup`**. Do not confuse skipping the later kernel malloc with avoiding all privileged operations.
+
+The source and artifact have **not** been run on a real console. The existing published GitHub Pages ELF has not been changed.
