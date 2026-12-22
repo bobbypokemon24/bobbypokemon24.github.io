@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply integrated 14.00-only r0gdb fw gate and TSS/IDT checks to pinned kstuff-ng.
+"""Apply integrated 14.00-only r0gdb fw gate and TSS/IDT and first-call guards to pinned kstuff-ng.
 
 PS5 firmware 14.00 only. Requires compiler flag -DKSTUFF_FW1400_ONLY=1.
 Includes checked firmware sysctl query and early 14.00 rejection.
@@ -20,6 +20,24 @@ ANCHORS = [
 ]
 BEFORE_GLOBAL = "static uint64_t gadget_stacks[R0GDB_CPU_COUNT];"
 AFTER_GLOBAL = BEFORE_GLOBAL + "\nstatic char r0gdb_original_tss[R0GDB_CPU_COUNT][0x68];\nstatic int r0gdb_setup_poisoned;"
+
+# First 14.00 ROP kernel-call preflight: reject out-of-range CPU IDs and
+# noncanonical/insufficient kernel stack pointers before using them as a chain.
+OLD_ROP_CPU = """        if(found < 0 || set_user_gsbase(offsets.pcpu_array + (uint64_t)found * R0GDB_PCPU_STRIDE_7_PLUS))
+            return 0;"""
+NEW_ROP_CPU = """        if(found < 0 || found >= R0GDB_CPU_COUNT)
+            return 0;
+        if(set_user_gsbase(offsets.pcpu_array + (uint64_t)found * R0GDB_PCPU_STRIDE_7_PLUS))
+            return 0;"""
+OLD_ROP_STACK = """    if(copyout(&rsp0, offsets.tss_array + (uint64_t)cpu * 0x68 + 4, sizeof(rsp0)) != sizeof(rsp0) || !rsp0)
+        return 0;"""
+NEW_ROP_STACK = """    if(copyout(&rsp0, offsets.tss_array + (uint64_t)cpu * 0x68 + 4, sizeof(rsp0)) != sizeof(rsp0))
+        return 0;
+    // Kernel stack must be in the canonical high-half, with space for a
+    // 0x2000-byte ROP chain below rsp0. This does NOT prove it is mapped.
+    if((rsp0 >> 48) != 0xffff || rsp0 < UINT64_C(0xffff800000002000))
+        return 0;"""
+
 
 NEW_GADGET = r"""static int initialize_gadget_stack(uint64_t gadget_stack)
 {
@@ -263,6 +281,13 @@ def transform(src: str) -> str:
         if b < a:
             raise ValueError(name + ": invalid anchor order")
         src = src[:a] + patches[name] + src[b:]
+    for label, before, after in (
+        ("ROP CPU bounds", OLD_ROP_CPU, NEW_ROP_CPU),
+        ("ROP stack-pointer bounds", OLD_ROP_STACK, NEW_ROP_STACK),
+    ):
+        if src.count(before) != 1 or after in src:
+            raise ValueError(label + ": expected exactly one pristine ROP anchor")
+        src = src.replace(before, after, 1)
     return src.replace(BEFORE_GLOBAL, AFTER_GLOBAL, 1)
 
 def self_test() -> None:
@@ -275,6 +300,7 @@ def self_test() -> None:
         + ANCHORS[1][1] + "\nplaceholder\n}\n"
         + ANCHORS[2][1] + "\nplaceholder\n}\n"
         + ANCHORS[2][2] + "\n"
+        + OLD_ROP_CPU + "\n" + OLD_ROP_STACK + "\n"
         + OLD_INIT + "\n" + OLD_VERSION
     )
     transformed = transform(fixture)
@@ -284,13 +310,15 @@ def self_test() -> None:
     assert "sizeof(og_idt179)" in transformed
     assert "initialize_gadget_stack(gadget_stacks[cpu])" in transformed
     assert "size != sizeof(version)" in transformed
+    assert "found >= R0GDB_CPU_COUNT" in transformed
+    assert "0xffff800000002000" in transformed
     assert transformed.count("!= 0x1400") == 1
     try:
         transform(transformed)
         raise AssertionError("patch must reject a second application")
     except ValueError:
         pass
-    print("PASS: pinned 14.00 fw gate, sysctl, and TSS/IDT transformations")
+    print("PASS: pinned 14.00 firmware, TSS/IDT, and ROP preflight transformations")
 
 def main() -> None:
     parser = argparse.ArgumentParser()
