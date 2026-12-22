@@ -173,5 +173,9 @@ jobs:
             echo 'Identical artifact already present; no update needed'
           else
             git commit -m 'Publish distinct diagnostic-hardened kstuff14 ELF (manual only; no auto-load)'
+            # Other commits may land while this lengthy build runs. Rebase the
+            # artifact-only commit; do not discard concurrent user changes.
+            git fetch origin main
+            git rebase origin/main
             git push origin HEAD:main
           fi
