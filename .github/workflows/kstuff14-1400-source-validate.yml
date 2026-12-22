@@ -1,0 +1,49 @@
+name: Validate kstuff-ng PS5 firmware 14.00 source patches (no ELF build)
+on:
+  push:
+    paths:
+      - 'kstuff14/patches/**'
+      - '.github/workflows/kstuff14-1400-source-validate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            kstuff14/patches
+            .github/workflows/kstuff14-1400-source-validate.yml
+      - name: Python syntax and patch self-tests
+        run: |
+          set -euo pipefail
+          python3 -m py_compile kstuff14/patches/*.py
+          python3 kstuff14/patches/diagnostic_hardening.py --self-test
+          python3 kstuff14/patches/fw1400_only.py --self-test
+          python3 kstuff14/patches/r0gdb_fw1400.py --self-test
+          python3 kstuff14/patches/r0gdb_tss_idt_fw1400.py --self-test
+      - name: Fetch pinned upstream kstuff-ng source
+        env:
+          SHA: 8823d2308273b7bfbac85cbf9fc6e7c2935ded5a
+        run: |
+          set -euo pipefail
+          git clone -q --filter=blob:none --no-checkout https://github.com/mja00/kstuff-ng.git "$RUNNER_TEMP/kstuff-ng"
+          git -C "$RUNNER_TEMP/kstuff-ng" checkout -q --detach "$SHA"
+          test "$(git -C "$RUNNER_TEMP/kstuff-ng" rev-parse HEAD)" = "$SHA"
+      - name: Apply exact-source patches (do not compile or execute ELF)
+        run: |
+          set -euo pipefail
+          python3 kstuff14/patches/diagnostic_hardening.py "$RUNNER_TEMP/kstuff-ng"
+          python3 kstuff14/patches/r0gdb_tss_idt_fw1400.py "$RUNNER_TEMP/kstuff-ng"
+          python3 kstuff14/patches/fw1400_only.py "$RUNNER_TEMP/kstuff-ng"
+          git -C "$RUNNER_TEMP/kstuff-ng" diff --check
+          grep -q 'r0gdb_setup_poisoned = 1' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
+          grep -q 'r0gdb_setup_poisoned = 0' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
+          grep -q 'size != sizeof(version)' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
+          grep -q 'selected_fw != 0x1400' "$RUNNER_TEMP/kstuff-ng/src/core/core_main.c"
+          git -C "$RUNNER_TEMP/kstuff-ng" diff --stat
+          echo 'PASS: 14.00 source patch validation; no ELF built or deployed'
