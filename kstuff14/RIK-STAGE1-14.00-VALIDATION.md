@@ -51,3 +51,18 @@ The staged `rik_probe_fw1400.py` source patch now changes the Stage 1 restore he
 [Source-validation run 51020669921](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51020669921) passed **133/133** host-side deterministic fault tests under AddressSanitizer/UndefinedBehaviorSanitizer (including simulated false-positive write completion and short restoration reads), plus the pinned 78-offset and 35-patch-site structural checks. This does not prove that readback guarantees integrity under interrupts, live CPU scheduling, or inconsistent kernel-memory primitives.
 
 **Artifact distinction:** The earlier Stage 1 ELF associated with run 51016804557 **does not include the new readback verification code**. Do not interpret its `restore attempted` text as `RESTORE_VERIFIED`. The revised Stage 1 artifact requires a separate passing cross-compile, hash, and provenance record. GitHub Pages has not been changed.
+
+## Stage 1 readback-verified cross-compile — December 22, 2026
+
+**Updated diagnostic build:** [GitHub Actions run 51021169464](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51021169464) completed successfully. The source and firmware-14.00-only patches compiled with PS5 Payload SDK v0.50; the ELF passed the ELF64 x86-64 header checks and checksum verification. The archived [CI artifact 17529514138](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51021169464/artifacts/17529514138) expires December 29, 2026.
+
+- File: `kstuff-14.00-rik-stage1-experimental.elf`
+- Exact size: **2,013,800 bytes**
+- SHA-256: **`7eb6d99329355f920123b013ef4b1cc0234f6bd5f2e9a7003280b9d112f05bfd`**
+- Artifact ZIP SHA-256: **`9b1cfa25003bf1145f214296a45f58897195ef1b60778647d8d7c48a0d85d5b1`**
+- Independent recheck after downloading: `sha256sum -c SHA256SUMS` passed, ELF64 x86-64 header verified and both `RESTORE_VERIFIED` and `RESTORE_FAILED` strings were present.
+- Host-only validation: [run 51020669921](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51020669921) passed 133 source-extracted fault-injection cases with sanitizers.
+- This supersedes the earlier Stage 1 artifact from run 51016804557; only the new artifact includes restored-state readback diagnostics.
+- Published GitHub Pages ELFs remain unchanged; no console runtime or firmware-offset authentication test was run.
+
+**Interpretation:** Even `RESTORE_VERIFIED` establishes only that the named TSS IST pointers and three IDT gate entries matched saved snapshots at the time of the readback. It does not prove thread scheduling, hidden kernel state, all CPU structures, or the system's safety to retry. A console failure or missing logs remains inconclusive; do not automate repeat launches.
