@@ -5,6 +5,11 @@ on:
   push:
     paths:
       - '.github/workflows/kstuff14-1400-build-check.yml'
+      - 'kstuff14/patches/diagnostic_hardening.py'
+      - 'kstuff14/patches/fw1400_only.py'
+      - 'kstuff14/patches/r0gdb_tss_idt_fw1400.py'
+      - 'kstuff14/tests/fw1400_fault_injection.py'
+      - 'kstuff14/tests/fw1400_offsets_audit.py'
 
 permissions:
   contents: read
@@ -54,6 +59,13 @@ jobs:
           grep -q '^CPPFLAGS += -DKSTUFF_FW1400_ONLY=1$' "$RUNNER_TEMP/kstuff-ng/Makefile"
           git -C "$RUNNER_TEMP/kstuff-ng" diff --check
           echo 'PASS: exact-source 14.00 patches applied; guard added to compiler flags'
+
+      - name: Host-only first ROP call and 14.00 source offset audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 kstuff14/tests/fw1400_fault_injection.py "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
+          python3 kstuff14/tests/fw1400_offsets_audit.py "$RUNNER_TEMP/kstuff-ng"
 
       - name: Install reproducible PS5 build prerequisites
         shell: bash
