@@ -1,0 +1,106 @@
+name: Stage verified MotoSquid kstuff P3 build (PS5 firmware 14.00 only)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kstuff14-motosquid-p3-stage.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kstuff14-motosquid-p3-stage
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      UPSTREAM: MotoSquid/PS5-Kraken-Jailbreak
+      SOURCE_SHA: 3792bbd4af60b2e3a20929442f8c003cbb0afe0c
+      ELF_SHA256: 86ef057dfb1bbd787b0c8e8e9d388bb48a9a5ed6f142172c64031a5ba8cdd0d5
+      ELF_GIT_BLOB: a8da75a6428bb9485097e13ebbd2dc5cb6d2e443
+      PATCH_GIT_BLOB: 1924d784e48c0af937ffea7180ee30fc085072fe
+      LICENSE_GIT_BLOB: f288702d2fa16d3cdf0035b15a9fcbc552cd88e7
+    steps:
+      - name: Checkout owned repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Retrieve EXACT pinned 14.00 P3 build and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest=kstuff14/motosquid-p3
+          mkdir -p "$dest"
+          base="https://raw.githubusercontent.com/$UPSTREAM/$SOURCE_SHA/artifacts/kstuff"
+          curl --fail --location --retry 3 --max-time 120 "$base/kstuff-ng-14.00-notf-fpkgp2-p3.elf" -o "$dest/kstuff.elf"
+          curl --fail --location --retry 3 --max-time 120 "$base/kstuff-ng-p3-local-changes-8823-mprotect.patch" -o "$dest/SOURCE-PATCH.patch"
+          curl --fail --location --retry 3 --max-time 120 "$base/LICENSE" -o "$dest/LICENSE"
+          test "$(wc -c < "$dest/kstuff.elf" | tr -d '[:space:]')" = "2073600"
+          actual="$(sha256sum "$dest/kstuff.elf" | cut -d' ' -f1)"
+          test "$actual" = "$ELF_SHA256" || { echo "ELF SHA-256 mismatch: $actual"; exit 1; }
+          test "$(git hash-object "$dest/kstuff.elf")" = "$ELF_GIT_BLOB" || { echo 'Unexpected upstream ELF Git blob'; exit 1; }
+          test "$(git hash-object "$dest/SOURCE-PATCH.patch")" = "$PATCH_GIT_BLOB" || { echo 'Unexpected source patch Git blob'; exit 1; }
+          test "$(git hash-object "$dest/LICENSE")" = "$LICENSE_GIT_BLOB" || { echo 'Unexpected upstream license Git blob'; exit 1; }
+          readelf -h "$dest/kstuff.elf" | grep -Eq 'Class:[[:space:]]*ELF64'
+          readelf -h "$dest/kstuff.elf" | grep -Eq 'Machine:[[:space:]]*Advanced Micro Devices X86-64'
+          (cd "$dest" && sha256sum kstuff.elf > kstuff.elf.sha256 && sha256sum --check kstuff.elf.sha256)
+          {
+            echo "Variant: Optional MotoSquid kstuff-ng P3 + no-TF SYS_mprotect, firmware 14.00 only"
+            echo "Upstream: https://github.com/$UPSTREAM"
+            echo "Exact upstream repository commit: $SOURCE_SHA"
+            echo "Upstream original ELF path: artifacts/kstuff/kstuff-ng-14.00-notf-fpkgp2-p3.elf"
+            echo "Upstream original Git blob: $ELF_GIT_BLOB"
+            echo "ELF SHA-256: $ELF_SHA256"
+            echo "ELF bytes: 2073600"
+            echo "Local source patch: SOURCE-PATCH.patch (upstream Git blob $PATCH_GIT_BLOB)"
+            echo "Upstream GPL license Git blob: $LICENSE_GIT_BLOB"
+            echo "Publication workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo 'Source engine: mja00/kstuff-ng feat/14.00-no-tf at 8823d2308273b7bfbac85cbf9fc6e7c2935ded5a plus MotoSquid local mprotect patch'
+            echo 'Testing evidence: MotoSquid reports retail PS5 14.00 testing on CFI-7119 B01X, NOT verified on owner PS5 Slim'
+            echo 'Owner PS5 Slim firmware 14.00 testing: NOT PERFORMED'
+            echo 'Status: EXPERIMENTAL / manual download only / NOT automatically launched'
+            echo 'HEN loading and Kraken launcher: UNCHANGED'
+            echo 'Existing kstuff14 original and hardened ELF files: UNCHANGED'
+            echo 'Potential crash/Safe Mode/data loss risk remains'
+          } > "$dest/BUILD_INFO.txt"
+          echo 'PASS: pinned MotoSquid 14.00 P3 ELF, license and source patch integrity'
+      - name: Validate optional page and enforce no auto execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs=require('fs'),assert=require('assert');
+          const d='kstuff14/motosquid-p3/';
+          const html=fs.readFileSync(d+'index.html','utf8');
+          const info=fs.readFileSync(d+'BUILD_INFO.txt','utf8');
+          assert(html.includes('86ef057dfb1bbd787b0c8e8e9d388bb48a9a5ed6f142172c64031a5ba8cdd0d5'));
+          assert(html.includes('2073600'));
+          assert(html.includes('not load, send, or auto-execute'));
+          assert(html.includes('crypto.subtle.digest'));
+          assert(html.includes("button.addEventListener('click'"));
+          assert(!html.includes("9021/?uri="));
+          assert(info.includes('NOT PERFORMED'));
+          assert(fs.statSync(d+'kstuff.elf').size===2073600);
+          console.log('PASS: offline-only integrity check and explicit manual download page');
+          NODE
+          git diff --check
+          test -f kstuff14/kstuff.elf
+          test -f kstuff14/hardened/kstuff.elf
+      - name: Commit optional 14.00 payload only (no live launcher changes)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A kstuff14/motosquid-p3/
+          if git diff --cached --quiet; then
+            echo 'Pinned optional P3 files already staged with identical checksums'
+          else
+            git commit -m 'Stage pinned MotoSquid 14.00 P3 kstuff ELF with checksums and manual-only page'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
