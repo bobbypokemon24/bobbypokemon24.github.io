@@ -61,10 +61,9 @@ def main():
     target = Path(args.repository) / "src/core/core_main.c"
     raw = target.read_bytes()
     actual = git_blob_sha(raw)
-    # The pinned original source must match the upstream commit by SHA-256
-    # supplied through a controlled source checkout, not just an anchor.
-    if len(raw) != 98173:
-        raise SystemExit("Refusing unexpected upstream core_main.c byte length")
+    # Pin the exact upstream core_main.c Git blob, not a byte count or anchor alone.
+    if actual != "3d4691fb11ceca7ca1959132026ee8f3bbfed2ee":
+        raise SystemExit("Refusing unexpected upstream core_main.c Git blob: " + actual)
     source = raw.decode("utf-8")
     updated = patch(source).encode("utf-8")
     target.write_bytes(updated)
