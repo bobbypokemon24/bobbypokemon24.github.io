@@ -45,8 +45,8 @@ hr{border:0;border-top:1px solid #32445a}
 <dt>Firmware target</dt><dd>14.00–14.10 experimental path</dd>
 <dt>Build flags</dt><dd><code>KSTUFF_KELF_NO_TF=1, KSTUFF_FPKG_P2=1, KSTUFF_FSELF_P3=1, KSTUFF_FSELF_P3_NOXO=1, FPKG_FW_14_PLUS=1</code></dd>
 </dl>
-<p><a href="./kstuff.elf" download>Download verified kstuff.elf</a> · <a href="./kstuff.elf.sha256">SHA-256</a> · <a href="./BUILD_INFO.txt">Build information</a></p>
-<p id="asset-check" class="muted">Checking if the verified ELF is published…</p>
+<p><a href="./kstuff.elf" download>Download experimental kstuff.elf</a> · <a href="./kstuff.elf.sha256">SHA-256</a> · <a href="./BUILD_INFO.txt">Build information</a></p>
+<p id="asset-check" class="muted">Checking artifact identity and integrity…</p>
 </section>
 <section class="card">
 <h2>Manual PS5 test</h2>
@@ -62,6 +62,7 @@ hr{border:0;border-top:1px solid #32445a}
 <p><button id="send" disabled>Send experimental kstuff once (PS5 only)</button></p>
 <p><strong id="status" class="warn" role="status">Not armed. No request sent.</strong></p>
 <p class="muted">A timeout, HTTP error or browser/network error does NOT prove the payload failed; it might already be running. Do not retry automatically. Check your TV and logs first. This browser session remembers a previous send for one hour to reduce accidental repeat launches after refresh.</p>
+<p><button type="button" id="copy-log">Copy diagnostics</button></p>
 <pre id="log">No diagnostics yet.</pre>
 </section>
 <section class="card">
@@ -76,6 +77,9 @@ hr{border:0;border-top:1px solid #32445a}
 const $=id=>document.getElementById(id);
 const boxes=["fw","jb","nohen","manual"].map($);
 const send=$("send"), status=$("status"), log=$("log"), check=$("asset-check");
+const EXPECTED_SHA256="8ac1c77daf513e74a1795d2d393de5dda1c4399e6a3d21552be96049fc6c086f", EXPECTED_BYTES=2062952;
+const copy=$("copy-log");
+copy.addEventListener("click",()=>{const t=log.textContent; if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>{copy.textContent="Copied diagnostics";},()=>{copy.textContent="Copy unavailable; select the log text";});}else{copy.textContent="Select the log text to copy";}});
 let artifactReady=false, sent=false, started=false;
 const attemptKey="kstuff14-hard-8823d230-single-send";
 try {
@@ -91,24 +95,33 @@ const println=(str)=>{log.textContent+=(log.textContent==="No diagnostics yet."?
 const update=()=>{send.disabled=sent||started||!artifactReady||!boxes.every(x=>x.checked);};
 boxes.forEach(x=>x.addEventListener("change",update));
 async function verifyAsset(){
-  try{
-    const r=await fetch("./kstuff.elf",{method:"HEAD",cache:"no-store"});
+  try {
+    // Same-origin checks can identify publishing mistakes, but cannot attest build provenance.
+    const r=await fetch("./kstuff.elf",{cache:"no-store"});
     const type=(r.headers.get("content-type")||"").toLowerCase();
-    const size=Number(r.headers.get("content-length")||"0");
-    if(!r.ok||size<100000||type.includes("text/html")){
-      check.textContent="ELF not published or cannot be verified by HEAD yet. The send button remains disabled.";
-      return;
-    }
-    const s=await fetch("./kstuff.elf.sha256",{cache:"no-store"});
-    const hash=(await s.text()).trim();
-    if(!s.ok||!/^[0-9a-f]{64}\s+kstuff\.elf$/i.test(hash)){
-      check.textContent="SHA-256 file missing or invalid; the send button remains disabled.";
-      return;
-    }
+    if(!r.ok || type.includes("text/html")) throw Error("ELF returned HTTP "+r.status+" or HTML");
+    const bytes=await r.arrayBuffer();
+    if(bytes.byteLength!==EXPECTED_BYTES) throw Error("ELF size mismatch: "+bytes.byteLength);
+    const checksum=await fetch("./kstuff.elf.sha256",{cache:"no-store"});
+    if(!checksum.ok) throw Error("Checksum HTTP "+checksum.status);
+    const line=(await checksum.text()).trim();
+    if(line.toLowerCase()!==EXPECTED_SHA256+"  kstuff.elf" && line.toLowerCase()!==EXPECTED_SHA256+" kstuff.elf")
+      throw Error("Published checksum differs from pinned build record");
+    if(!window.crypto || !window.crypto.subtle || !window.crypto.subtle.digest)
+      throw Error("This browser does not support SHA-256 verification; use a capable browser to verify the ELF before launch");
+    const digest=await window.crypto.subtle.digest("SHA-256",bytes);
+    const actual=Array.from(new Uint8Array(digest)).map(b=>("0"+b.toString(16)).slice(-2)).join("");
+    if(actual!==EXPECTED_SHA256) throw Error("ELF SHA-256 mismatch; DO NOT SEND");
     artifactReady=true;
-    check.textContent="Published ELF and SHA-256 file detected ("+size+" bytes). Compare the hash to BUILD_INFO before running.";
+    check.textContent="SHA-256 verified against pinned build record ("+bytes.byteLength+" bytes). Hardware compatibility is NOT verified.";
     check.className="ok";
-  }catch(e){check.textContent="Could not check artifact; no send permitted.";}
+    println("Artifact SHA-256 verified: "+actual);
+  } catch(e) {
+    artifactReady=false;
+    check.textContent="Artifact check failed or unavailable: "+String((e&&e.message)||e).slice(0,200)+". Send disabled.";
+    check.className="err";
+    println("Preflight blocked: "+String((e&&e.message)||e).slice(0,200));
+  }
   update();
 }
 send.addEventListener("click",()=>{
@@ -127,8 +140,8 @@ send.addEventListener("click",()=>{
     x.timeout=90000;
     x.onload=()=>{
       const body=String(x.responseText||"").slice(0,6000);
-      println("HTTP "+x.status+"; response bytes "+body.length+"\n"+body.slice(0,2200));
-      const ready=/FPKG patch installed successfully/i.test(body);
+      println("HTTP "+x.status+"; response characters "+body.length+"\n"+body.slice(0,2200));
+      const ready=x.status>=200 && x.status<300 && /FPKG patch installed successfully/i.test(body);
       status.textContent=ready?
         "Loader response contains an FPKG patch success marker. Verify on TV; game launch still untested.":
         "Loader response received, result unverified. Check the PS5 before doing anything else.";
