@@ -1,0 +1,302 @@
+name: kstuff14 firmware 14.00 RIK stage-1 probe compile (no deployment)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kstuff14-1400-rik-stage1-build.yml'
+      - 'kstuff14/patches/diagnostic_hardening.py'
+      - 'kstuff14/patches/fw1400_only.py'
+      - 'kstuff14/patches/r0gdb_tss_idt_fw1400.py'
+      - 'kstuff14/patches/rik_probe_fw1400.py'
+      - 'kstuff14/tests/fw1400_fault_injection.py'
+      - 'kstuff14/tests/fw1400_offsets_audit.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kstuff14-1400-rik-stage1-build
+  cancel-in-progress: false
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out this website repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Fetch exact upstream experimental revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA=8823d2308273b7bfbac85cbf9fc6e7c2935ded5a
+          git clone -q --filter=blob:none --no-checkout https://github.com/mja00/kstuff-ng.git "$RUNNER_TEMP/kstuff-ng"
+          git -C "$RUNNER_TEMP/kstuff-ng" fetch -q origin "$SHA"
+          git -C "$RUNNER_TEMP/kstuff-ng" checkout -q --detach "$SHA"
+          test "$(git -C "$RUNNER_TEMP/kstuff-ng" rev-parse HEAD)" = "$SHA"
+          git -C "$RUNNER_TEMP/kstuff-ng" submodule update --init --recursive
+          test -f "$RUNNER_TEMP/kstuff-ng/module/BearSSL/src/ssl/ssl_engine.c"
+          test -f "$RUNNER_TEMP/kstuff-ng/module/isa-l_crypto/include/isa-l_crypto/aes_xts.h"
+          echo "KSTUFF_SOURCE_SHA=$SHA" >> "$GITHUB_ENV"
+
+      - name: Validate and apply pinned 14.00-only source patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile kstuff14/patches/*.py
+          python3 kstuff14/patches/diagnostic_hardening.py --self-test
+          python3 kstuff14/patches/fw1400_only.py --self-test
+          python3 kstuff14/patches/r0gdb_fw1400.py --self-test
+          python3 kstuff14/patches/r0gdb_tss_idt_fw1400.py --self-test
+          python3 kstuff14/patches/rik_probe_fw1400.py --self-test
+          python3 kstuff14/patches/diagnostic_hardening.py "$RUNNER_TEMP/kstuff-ng"
+          python3 kstuff14/patches/r0gdb_tss_idt_fw1400.py "$RUNNER_TEMP/kstuff-ng"
+          python3 kstuff14/patches/fw1400_only.py "$RUNNER_TEMP/kstuff-ng"
+          python3 kstuff14/patches/rik_probe_fw1400.py "$RUNNER_TEMP/kstuff-ng"
+          test "$(git -C "$RUNNER_TEMP/kstuff-ng" hash-object Makefile)" = "83fa096c4e9ca877760edfb02d407a4eaad4cdc9"
+          printf '\nCPPFLAGS += -DKSTUFF_FW1400_ONLY=1 -DKSTUFF_RIK_STAGE_MAX=1\n' >> "$RUNNER_TEMP/kstuff-ng/Makefile"
+          grep -q '^CPPFLAGS += -DKSTUFF_FW1400_ONLY=1 -DKSTUFF_RIK_STAGE_MAX=1
+          git -C "$RUNNER_TEMP/kstuff-ng" diff --check
+          echo 'PASS: exact-source 14.00 patches applied; guard added to compiler flags'
+
+      - name: Host-only first ROP call and 14.00 source offset audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 kstuff14/tests/fw1400_fault_injection.py "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
+          python3 kstuff14/tests/fw1400_offsets_audit.py "$RUNNER_TEMP/kstuff-ng"
+
+      - name: Install reproducible PS5 build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential binutils clang-18 lld-18 llvm-18 nasm yasm unzip
+
+      - name: Resolve verified PS5 Payload SDK release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/ps5-payload-dev/sdk/releases/tags/v0.50 > "$RUNNER_TEMP/sdk-release.json"
+          python3 - <<'PY'
+          import json, os, re
+          source = os.path.join(os.environ['RUNNER_TEMP'], 'sdk-release.json')
+          with open(source, encoding='utf-8') as fh:
+              release = json.load(fh)
+          assets = [item for item in release.get('assets', []) if item.get('name') == 'ps5-payload-sdk.zip']
+          if len(assets) != 1:
+              raise SystemExit('Expected exactly one PS5 Payload SDK ZIP')
+          url = assets[0].get('browser_download_url', '')
+          digest = assets[0].get('digest', '')
+          if not url.startswith('https://github.com/ps5-payload-dev/sdk/releases/download/'):
+              raise SystemExit('Unrecognized SDK download host')
+          if re.fullmatch(r'sha256:[0-9a-fA-F]{64}', digest) is None:
+              raise SystemExit('SDK release did not provide its SHA-256 digest')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as fh:
+              fh.write(f'SDK_URL={url}\nSDK_SHA256={digest[7:]}\nSDK_TAG={release["tag_name"]}\n')
+          if release['tag_name'] != 'v0.50' or digest.lower() != 'sha256:2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2':
+              raise SystemExit('SDK release is not pinned v0.50 with expected digest')
+          print('Pinned SDK tag:',release['tag_name'])
+          PY
+
+      - name: Install hash-verified PS5 SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 "$SDK_URL" -o "$RUNNER_TEMP/ps5-payload-sdk.zip"
+          printf '%s  %s\n' "$SDK_SHA256" "$RUNNER_TEMP/ps5-payload-sdk.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/ps5-payload-sdk.zip" -d "$RUNNER_TEMP"
+          test -f "$RUNNER_TEMP/ps5-payload-sdk/toolchain/prospero.mk"
+          echo "PS5_PAYLOAD_SDK=$RUNNER_TEMP/ps5-payload-sdk" >> "$GITHUB_ENV"
+
+      - name: Build SQLite 3.46.1 as required by upstream
+        shell: bash
+        env:
+          SQLITE_URL: https://www.sqlite.org/2024/sqlite-amalgamation-3460100.zip
+          SQLITE_SHA256: 77823cb110929c2bcb0f5d48e4833b5c59a8a6e40cdea3936b99e199dbbe5784
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 "$SQLITE_URL" -o "$RUNNER_TEMP/sqlite.zip"
+          printf '%s  %s\n' "$SQLITE_SHA256" "$RUNNER_TEMP/sqlite.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/sqlite.zip" -d "$RUNNER_TEMP"
+          src="$RUNNER_TEMP/sqlite-amalgamation-3460100"
+          "$PS5_PAYLOAD_SDK/bin/prospero-clang" -O2 -fPIC \
+            -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_LOAD_EXTENSION \
+            -c "$src/sqlite3.c" -o "$RUNNER_TEMP/sqlite3.o"
+          mkdir -p "$PS5_PAYLOAD_SDK/target/user/homebrew/lib"
+          "$PS5_PAYLOAD_SDK/bin/prospero-ar" rcs \
+            "$PS5_PAYLOAD_SDK/target/user/homebrew/lib/libsqlite3.a" "$RUNNER_TEMP/sqlite3.o"
+          cp "$src/sqlite3.h" "$PS5_PAYLOAD_SDK/target/include/sqlite3.h"
+
+      - name: Compile pinned firmware 14.00 source (do not execute or publish)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/kstuff-ng"
+          make -j4 KSTUFF_RIK_PROBE=1 KSTUFF_KELF_NO_TF=1 KSTUFF_FPKG_P2=1 KSTUFF_FSELF_P3=1 KSTUFF_FSELF_P3_NOXO=1 FPKG_FW_14_PLUS=1
+          test -s kstuff.elf
+          readelf -h kstuff.elf | grep -q 'Class:[[:space:]]*ELF64'
+          readelf -h kstuff.elf | grep -q 'Machine:[[:space:]]*Advanced Micro Devices X86-64'
+          strings src/core/r0gdb.o | grep -q 'kstuff-ng: DIAG SET_FAIL rollback incomplete='
+          strings src/core/r0gdb.o | grep -q 'RIK_STAGE1 restore attempted'
+          echo 'PASS: 14.00-only RIK stage1 ELF compiled, no INT9 / malloc in stage1 path'
+
+      - name: Verify build artifact and capture provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kstuff1400-rikstage1-ci"
+          cp "$RUNNER_TEMP/kstuff-ng/kstuff.elf" "$RUNNER_TEMP/kstuff1400-ci/kstuff-14.00-rik-stage1-experimental.elf"
+          (cd "$RUNNER_TEMP/kstuff1400-ci" && sha256sum kstuff-14.00-experimental.elf > SHA256SUMS && sha256sum -c SHA256SUMS)
+          {
+            echo 'Scope: PS5 retail firmware 14.00 RIK_STAGE_MAX=1 diagnostic, no INT9 kernel call or malloc on this probe path'
+            echo 'Runtime and hardware validation: NOT PERFORMED'
+            echo 'WARNING: experimental kernel payload may panic or corrupt console state'
+            echo 'No GitHub Pages publication, no upload to production folders'
+            echo "Upstream source commit: $KSTUFF_SOURCE_SHA"
+            echo "CI workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "SDK tag: $SDK_TAG"
+            echo "SDK SHA256: $SDK_SHA256"
+            echo "Compiler: $("$PS5_PAYLOAD_SDK/bin/prospero-clang" --version | head -1)"
+            echo 'Build flags: -DKSTUFF_FW1400_ONLY=1 -DKSTUFF_RIK_STAGE_MAX=1 KSTUFF_RIK_PROBE=1 KSTUFF_KELF_NO_TF=1 KSTUFF_FPKG_P2=1 KSTUFF_FSELF_P3=1 KSTUFF_FSELF_P3_NOXO=1 FPKG_FW_14_PLUS=1'
+            echo 'Applied: diagnostic_hardening.py, r0gdb_tss_idt_fw1400.py (includes r0gdb_fw1400 fixes), fw1400_only.py, rik_probe_fw1400.py'
+            sha256sum kstuff14/patches/diagnostic_hardening.py kstuff14/patches/r0gdb_tss_idt_fw1400.py kstuff14/patches/fw1400_only.py kstuff14/patches/rik_probe_fw1400.py
+            wc -c "$RUNNER_TEMP/kstuff1400-ci/kstuff-14.00-experimental.elf"
+            cat "$RUNNER_TEMP/kstuff1400-ci/SHA256SUMS"
+          } > "$RUNNER_TEMP/kstuff1400-ci/BUILD_INFO.txt"
+          test ! -e "kstuff14/ci-14.00/kstuff.elf"
+
+      - name: Upload CI-only ELF and provenance (never publish to Pages)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kstuff14-fw1400-rik-stage1-compile-check
+          path: ${{ runner.temp }}/kstuff1400-ci/
+          if-no-files-found: error
+          retention-days: 7
+ "$RUNNER_TEMP/kstuff-ng/Makefile"
+          git -C "$RUNNER_TEMP/kstuff-ng" diff --check
+          echo 'PASS: exact-source 14.00 patches applied; guard added to compiler flags'
+
+      - name: Host-only first ROP call and 14.00 source offset audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 kstuff14/tests/fw1400_fault_injection.py "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
+          python3 kstuff14/tests/fw1400_offsets_audit.py "$RUNNER_TEMP/kstuff-ng"
+
+      - name: Install reproducible PS5 build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential binutils clang-18 lld-18 llvm-18 nasm yasm unzip
+
+      - name: Resolve verified PS5 Payload SDK release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/ps5-payload-dev/sdk/releases/tags/v0.50 > "$RUNNER_TEMP/sdk-release.json"
+          python3 - <<'PY'
+          import json, os, re
+          source = os.path.join(os.environ['RUNNER_TEMP'], 'sdk-release.json')
+          with open(source, encoding='utf-8') as fh:
+              release = json.load(fh)
+          assets = [item for item in release.get('assets', []) if item.get('name') == 'ps5-payload-sdk.zip']
+          if len(assets) != 1:
+              raise SystemExit('Expected exactly one PS5 Payload SDK ZIP')
+          url = assets[0].get('browser_download_url', '')
+          digest = assets[0].get('digest', '')
+          if not url.startswith('https://github.com/ps5-payload-dev/sdk/releases/download/'):
+              raise SystemExit('Unrecognized SDK download host')
+          if re.fullmatch(r'sha256:[0-9a-fA-F]{64}', digest) is None:
+              raise SystemExit('SDK release did not provide its SHA-256 digest')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as fh:
+              fh.write(f'SDK_URL={url}\nSDK_SHA256={digest[7:]}\nSDK_TAG={release["tag_name"]}\n')
+          if release['tag_name'] != 'v0.50' or digest.lower() != 'sha256:2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2':
+              raise SystemExit('SDK release is not pinned v0.50 with expected digest')
+          print('Pinned SDK tag:',release['tag_name'])
+          PY
+
+      - name: Install hash-verified PS5 SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 "$SDK_URL" -o "$RUNNER_TEMP/ps5-payload-sdk.zip"
+          printf '%s  %s\n' "$SDK_SHA256" "$RUNNER_TEMP/ps5-payload-sdk.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/ps5-payload-sdk.zip" -d "$RUNNER_TEMP"
+          test -f "$RUNNER_TEMP/ps5-payload-sdk/toolchain/prospero.mk"
+          echo "PS5_PAYLOAD_SDK=$RUNNER_TEMP/ps5-payload-sdk" >> "$GITHUB_ENV"
+
+      - name: Build SQLite 3.46.1 as required by upstream
+        shell: bash
+        env:
+          SQLITE_URL: https://www.sqlite.org/2024/sqlite-amalgamation-3460100.zip
+          SQLITE_SHA256: 77823cb110929c2bcb0f5d48e4833b5c59a8a6e40cdea3936b99e199dbbe5784
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 "$SQLITE_URL" -o "$RUNNER_TEMP/sqlite.zip"
+          printf '%s  %s\n' "$SQLITE_SHA256" "$RUNNER_TEMP/sqlite.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/sqlite.zip" -d "$RUNNER_TEMP"
+          src="$RUNNER_TEMP/sqlite-amalgamation-3460100"
+          "$PS5_PAYLOAD_SDK/bin/prospero-clang" -O2 -fPIC \
+            -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_LOAD_EXTENSION \
+            -c "$src/sqlite3.c" -o "$RUNNER_TEMP/sqlite3.o"
+          mkdir -p "$PS5_PAYLOAD_SDK/target/user/homebrew/lib"
+          "$PS5_PAYLOAD_SDK/bin/prospero-ar" rcs \
+            "$PS5_PAYLOAD_SDK/target/user/homebrew/lib/libsqlite3.a" "$RUNNER_TEMP/sqlite3.o"
+          cp "$src/sqlite3.h" "$PS5_PAYLOAD_SDK/target/include/sqlite3.h"
+
+      - name: Compile pinned firmware 14.00 source (do not execute or publish)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/kstuff-ng"
+          make -j4 KSTUFF_KELF_NO_TF=1 KSTUFF_FPKG_P2=1 KSTUFF_FSELF_P3=1 KSTUFF_FSELF_P3_NOXO=1 FPKG_FW_14_PLUS=1
+          test -s kstuff.elf
+          readelf -h kstuff.elf | grep -q 'Class:[[:space:]]*ELF64'
+          readelf -h kstuff.elf | grep -q 'Machine:[[:space:]]*Advanced Micro Devices X86-64'
+          strings src/core/r0gdb.o | grep -q 'kstuff-ng: DIAG SET_FAIL rollback incomplete='
+          echo 'PASS: compiled experimental 14.00-only ELF; runtime not verified'
+
+      - name: Verify build artifact and capture provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kstuff1400-ci"
+          cp "$RUNNER_TEMP/kstuff-ng/kstuff.elf" "$RUNNER_TEMP/kstuff1400-ci/kstuff-14.00-experimental.elf"
+          (cd "$RUNNER_TEMP/kstuff1400-ci" && sha256sum kstuff-14.00-experimental.elf > SHA256SUMS && sha256sum -c SHA256SUMS)
+          {
+            echo 'Scope: PS5 retail firmware 14.00 only'
+            echo 'Runtime and hardware validation: NOT PERFORMED'
+            echo 'WARNING: experimental kernel payload may panic or corrupt console state'
+            echo 'No GitHub Pages publication, no upload to production folders'
+            echo "Upstream source commit: $KSTUFF_SOURCE_SHA"
+            echo "CI workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "SDK tag: $SDK_TAG"
+            echo "SDK SHA256: $SDK_SHA256"
+            echo "Compiler: $("$PS5_PAYLOAD_SDK/bin/prospero-clang" --version | head -1)"
+            echo 'Build flags: -DKSTUFF_FW1400_ONLY=1 KSTUFF_KELF_NO_TF=1 KSTUFF_FPKG_P2=1 KSTUFF_FSELF_P3=1 KSTUFF_FSELF_P3_NOXO=1 FPKG_FW_14_PLUS=1'
+            echo 'Applied: diagnostic_hardening.py, r0gdb_tss_idt_fw1400.py (includes r0gdb_fw1400 fixes), fw1400_only.py'
+            sha256sum kstuff14/patches/diagnostic_hardening.py kstuff14/patches/r0gdb_tss_idt_fw1400.py kstuff14/patches/fw1400_only.py
+            wc -c "$RUNNER_TEMP/kstuff1400-ci/kstuff-14.00-experimental.elf"
+            cat "$RUNNER_TEMP/kstuff1400-ci/SHA256SUMS"
+          } > "$RUNNER_TEMP/kstuff1400-ci/BUILD_INFO.txt"
+          test ! -e "kstuff14/ci-14.00/kstuff.elf"
+
+      - name: Upload CI-only ELF and provenance (never publish to Pages)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kstuff14-fw1400-source-compile-check
+          path: ${{ runner.temp }}/kstuff1400-ci/
+          if-no-files-found: error
+          retention-days: 7
