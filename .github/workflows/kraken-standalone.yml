@@ -117,7 +117,12 @@ jobs:
           PY
           # Apply the reviewed GitHub Pages-only HEN safety overlay after
           # upstream assets are copied. Leave jailbreak/ROP/payload files intact.
-          python3 -m py_compile kraken/tools/apply_hen_safety.py
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          ast.parse(Path('kraken/tools/apply_hen_safety.py').read_text(encoding='utf-8'))
+          print('PASS: Kraken HEN safety overlay Python syntax')
+          PY
           python3 kraken/tools/apply_hen_safety.py
           node --check kraken/src/main.js
           # Reject accidental auto-retries and missing manual recovery UI.
