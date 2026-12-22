@@ -139,8 +139,20 @@
       <div id="actions">
         <button id="btn-jailbreak" type="button" autofocus>Jailbreak</button>
         <button id="btn-hen" type="button" hidden disabled>Load HEN</button>
+        <button id="btn-existing-jb" type="button">Already have ★Debug Settings (HEN only)</button>
       </div>
       <div id="payloads" hidden></div>
+      <section id="hen-guide" hidden role="status" aria-live="polite"
+        style="border:1px solid #d29d56;border-radius:8px;padding:12px;margin:12px 0;color:#ffe9c9;background:#2f251b;font:13px/1.5 system-ui,sans-serif">
+        <strong>HEN handoff: check the result before retrying</strong>
+        <p id="hen-diagnostic-detail">No HEN handoff attempted in this session.</p>
+        <p>After any uncertain result, check the Home screen for Toolbox. A browser/network error does NOT prove that the HEN payload was not received.</p>
+        <a id="hen-direct-link" hidden rel="noreferrer" style="color:#9fdcff"
+           href="#hen-direct-disabled">Optional direct loader navigation (advanced; one manual attempt)</a>
+        <p>Only use the direct link on the PS5 itself, and only after checking HEN is not already active.
+           It opens the console's local HTTP loader instead of an XHR request. The Guide might block this navigation.
+           HEN remains experimental and has unresolved Safe Mode/data-loss reports.</p>
+      </section>
     </div>
     <pre id="console"></pre>
     <!-- POC plan selection. payload.js is the clean base chain; probes are
