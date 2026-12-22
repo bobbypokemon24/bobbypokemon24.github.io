@@ -1,0 +1,10 @@
+name = "ps5-work-bridge"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Set the KV namespace ID after creating a namespace in Cloudflare Workers KV.
+# This is NOT an authentication token, but don't write secrets in GitHub.
+[[kv_namespaces]]
+binding = "SNAPSHOTS"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
