@@ -29,7 +29,7 @@ PATCHED_ANCHOR = """#if defined(KSTUFF_FW1400_ONLY) && KSTUFF_FW1400_ONLY
     p_kekcall = libkernel_getpid_trampoline();"""
 
 def git_blob_sha(raw: bytes) -> str:
-    return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+    return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
 
 def patch(source: str) -> str:
     if source.count(ORIGINAL_ANCHOR) != 1:
