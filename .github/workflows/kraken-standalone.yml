@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          UPSTREAM_SHA=f75b43bb430d22b2d63ce3d6b11259d718ae5e30
+          UPSTREAM_SHA=3792bbd4af60b2e3a20929442f8c003cbb0afe0c
           mkdir -p /tmp/kraken-upstream
           git -C /tmp/kraken-upstream init -q
           git -C /tmp/kraken-upstream remote add origin https://github.com/MotoSquid/PS5-Kraken-Jailbreak.git
@@ -46,13 +46,19 @@ jobs:
           upstream = Path('/tmp/kraken-upstream')
           root = Path('kraken')
           archive = upstream/'artifacts/aniketoshen-1400/bootstrapper.elf.lzma'
+          def git_blob_sha(content):
+              return hashlib.sha1(b'blob ' + str(len(content)).encode('ascii') + b'\x00' + content).hexdigest()
+          assert git_blob_sha(archive.read_bytes()) == 'ca6286156c5079f97682f779d2f8e5bf19b4f8fc', 'Unexpected compressed HEN binary blob'
           expected = (upstream/'artifacts/aniketoshen-1400/bootstrapper.elf.sha1').read_text().strip().split()[0].lower()
           raw = lzma.decompress(archive.read_bytes())
           if not raw.startswith(b'\x7fELF'):
               raise SystemExit('HEN bootstrapper does not have an ELF header')
           actual = hashlib.sha1(raw).hexdigest()
-          if actual != expected:
+          sha256 = hashlib.sha256(raw).hexdigest()
+          if actual != expected or expected != '8c9efcc4341ddda0cbd9c26cfbef48c92cde47e4':
               raise SystemExit('HEN bootstrapper SHA-1 mismatch: '+actual+' != '+expected)
+          if sha256 != '6b492f1bb5f42479867a74c63fa63525d954a19f8083659cabc13b328f5b91c1' or len(raw) != 46504920:
+              raise SystemExit('HEN bootstrapper SHA-256 or size mismatch: '+sha256)
           payload = root/'bootstrapper.elf'
           payload.write_bytes(raw)
           index = root/'index.html'
@@ -83,11 +89,11 @@ jobs:
           if html.count('window.AUTO_JAILBREAK = false;') != 1 or html.count('window.HEN_AUTO_LOAD = false;') != 1:
               raise SystemExit('Automatic execution was not disabled')
           index.write_text(html,encoding='utf-8')
-          sha = hashlib.sha256(raw).hexdigest()
-          rev = 'f75b43bb430d22b2d63ce3d6b11259d718ae5e30'
+          sha = sha256
+          rev = '3792bbd4af60b2e3a20929442f8c003cbb0afe0c'
           lines = [
               'Upstream: MotoSquid/PS5-Kraken-Jailbreak',
-              'Release: v1.1.0 (Inkjet 1.1-alpha) + reviewed postrelease main fixes',
+              'Release: v1.1.0 (Inkjet 1.1-alpha) + December 22, 2026 upstream HEN update',
               'Pinned upstream commit: '+rev,
               'Bootstrapper SHA1: '+actual,
               'Bootstrapper SHA256: '+sha,
@@ -96,6 +102,9 @@ jobs:
               'Risk: early alpha, PS5 Safe Mode / user-data loss reports unresolved',
               'Scope: no LAN DNS/host logs; TCP 9021 and HEN status not physically verified',
               'Optional experimental kstuff-ng: NOT bundled or auto-loaded',
+              'New HEN binary upstream SHA1: 8c9efcc4341ddda0cbd9c26cfbef48c92cde47e4',
+              'Upstream HEN archive Git blob: ca6286156c5079f97682f779d2f8e5bf19b4f8fc',
+              'Runtime tests on user PS5: NOT PERFORMED',
           ]
           (root/'BUILD_INFO.txt').write_text('\n'.join(lines)+'\n',encoding='utf-8')
           # Static path + JS syntax validation must pass before any push.
@@ -127,6 +136,8 @@ jobs:
           node --check kraken/src/main.js
           node --check kraken/tools/test_hen_safety.js
           node kraken/tools/test_hen_safety.js
+          node --check kraken/tools/test_static_release.js
+          node kraken/tools/test_static_release.js
           # Reject accidental auto-retries and missing manual recovery UI.
           python3 - <<'PY'
           from pathlib import Path
@@ -163,7 +174,7 @@ jobs:
           if git diff --cached --quiet; then
             echo 'Kraken already matches pinned reviewed source.'
           else
-            git commit -m 'Upgrade Kraken Inkjet to pinned 1.1-alpha with safety warning and verified bootstrapper'
+            git commit -m 'Upgrade Kraken 14.00 HEN to pinned 2026-12-22 build with standalone safeguards'
             git pull --rebase origin main
             git push origin HEAD:main
           fi
