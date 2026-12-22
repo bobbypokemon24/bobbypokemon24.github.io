@@ -1,6 +1,8 @@
 # PS5 Work Bridge v0.1 — Read-only prototype
 
-**Status: Source implemented in GitHub and Cloudflare deployment configuration fixed. Cloudflare deployment is not verified in this document; not yet tested on the physical iPhone; ChatGPT Work not connected.**
+**Status: Deployed on Cloudflare Workers Free. The live health check, signed-out dashboard, and rejection of unauthorized snapshot reads and uploads are verified. Authenticated live login/upload and physical iPhone operation are not yet verified.**
+
+Deployment verification (December 22, 2026): the Worker is connected to `main` with `ps5-work-bridge/worker` as its build root, `SNAPSHOTS` is bound to Workers KV, and all three runtime secrets are encrypted. Live checks returned `200` for `/health` and the signed-out login page, `401` for an unauthenticated read or upload, and `404` for an unknown route. All eight offline Worker tests passed. No console data was used in these checks.
 
 This project is the first safe step toward letting ChatGPT Work interact with a PS5 Slim on firmware 14.00 running AniketosHEN 0.04w. It deliberately **does not control the console**: it publishes snapshots you manually request from your iPhone. No persistent network bridge, proxy to port 5055, game launches, kernel operations, memory edits, payload execution, file operations, save manipulation, or power controls are implemented.
 
@@ -45,7 +47,7 @@ Leave the web server on only while needed. Do not expose the private PS5 IP/port
 
 ## Deploy Cloudflare Worker on the free plan (iPhone Safari)
 
-**Required user action:** Log into your own Cloudflare account. The GitHub connector can author and test source but it cannot configure your Cloudflare account or hold your secret credentials for you.
+**For a fresh deployment:** Sign in to your own Cloudflare account. If the Worker is already deployed and shows all three encrypted runtime secrets, skip to the iPhone setup. Keep the two client credentials somewhere private before saving them in Cloudflare; Cloudflare will not show their values again.
 
 1. In [Cloudflare Dashboard](https://dash.cloudflare.com/) (Safari), open **Workers & Pages**, select **Create**, and use the **GitHub repository integration** for `bobbypokemon24/bobbypokemon24.github.io`. Cloudflare UI labels can change.
 2. Set **Root directory** to `ps5-work-bridge/worker`. Configure the build/deploy command `npx wrangler deploy` (install dependencies with `npm install` if the integration requires a separate build command). The project already has `package.json` and `wrangler.toml`.
