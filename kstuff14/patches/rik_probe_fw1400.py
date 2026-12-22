@@ -30,10 +30,15 @@ OLD_STAGE1 = """    klog_printf("kstuff-ng: RIK0 setup ok kstack=0x%lx kframe=0x
         (unsigned long)kstack, (unsigned long)kframe, (unsigned long)uretframe, (unsigned long)iret); usleep(150000);
 """
 NEW_STAGE1 = OLD_STAGE1 + """#if KSTUFF_RIK_STAGE_MAX == 1
-    klog_printf("kstuff-ng: RIK_STAGE1 reached after TSS/IDT setup; attempting restore\\n");
-    r0gdb_restore_gates();
+    klog_printf("kstuff-ng: RIK_STAGE1 reached after TSS/IDT setup; verifying restore\\n");
+    int restore_status = r0gdb_restore_gates();
     init_run = 0;
-    klog_printf("kstuff-ng: RIK_STAGE1 restore attempted; early exit (no int9 or malloc)\\n");
+    if(restore_status)
+    {
+        klog_printf("kstuff-ng: RIK_STAGE1 RESTORE_FAILED; no retry in this process\\n");
+        return -4;
+    }
+    klog_printf("kstuff-ng: RIK_STAGE1 RESTORE_VERIFIED; early exit (no int9 or malloc)\\n");
     return 0;
 #endif
 """
@@ -90,6 +95,78 @@ NEW_RSP0 = """    if(copyout(&rsp0, offsets.tss_array + (uint64_t)cpu * 0x68 + 4
     uint64_t td_chain = ((rsp0 - 0x2000) & ~0xfull) | 8;
 """
 
+OLD_RESTORE = r"""static void r0gdb_restore_gates(void)
+{
+    int failures = 0;
+    for(int cpu = 0; cpu < R0GDB_CPU_COUNT; cpu++)
+    {
+        uint64_t address = offsets.tss_array + (uint64_t)cpu * 0x68;
+        char utss[0x68];
+        if(copyout(utss, address, sizeof(utss)) != sizeof(utss))
+        {
+            failures++;
+            continue;
+        }
+        memcpy(utss+0x34, &og_tss[cpu][0], 8);
+        memcpy(utss+0x3c, &og_tss[cpu][1], 8);
+        memcpy(utss+0x4c, &og_tss[cpu][2], 8);
+        if(copyin(address, utss, sizeof(utss)) != sizeof(utss))
+            failures++;
+    }
+    if(copyin(offsets.idt+1*16, og_idt1, sizeof(og_idt1)) != sizeof(og_idt1))
+        failures++;
+    if(copyin(offsets.idt+9*16, og_idt9, sizeof(og_idt9)) != sizeof(og_idt9))
+        failures++;
+    if(copyin(offsets.idt+179*16, og_idt179, sizeof(og_idt179)) != sizeof(og_idt179))
+        failures++;
+    if(failures)
+        klog_printf("kstuff-ng: DIAG cleanup restore failures=%d\n", failures);
+}"""
+NEW_RESTORE_VERIFIED = r"""static int r0gdb_restore_gates(void)
+{
+    int failures = 0;
+    for(int cpu = 0; cpu < R0GDB_CPU_COUNT; cpu++)
+    {
+        uint64_t address = offsets.tss_array + (uint64_t)cpu * 0x68;
+        char utss[0x68], verify[0x68];
+        if(copyout(utss, address, sizeof(utss)) != sizeof(utss))
+        {
+            failures++;
+            continue;
+        }
+        memcpy(utss+0x34, &og_tss[cpu][0], 8);
+        memcpy(utss+0x3c, &og_tss[cpu][1], 8);
+        memcpy(utss+0x4c, &og_tss[cpu][2], 8);
+        if(copyin(address, utss, sizeof(utss)) != sizeof(utss)
+           || copyout(verify, address, sizeof(verify)) != sizeof(verify)
+           || memcmp(verify+0x34, &og_tss[cpu][0], 8)
+           || memcmp(verify+0x3c, &og_tss[cpu][1], 8)
+           || memcmp(verify+0x4c, &og_tss[cpu][2], 8))
+            failures++;
+    }
+    char gate[16];
+    if(copyin(offsets.idt+1*16, og_idt1, sizeof(og_idt1)) != sizeof(og_idt1)
+       || copyout(gate, offsets.idt+1*16, sizeof(gate)) != sizeof(gate)
+       || memcmp(gate, og_idt1, sizeof(gate)))
+        failures++;
+    if(copyin(offsets.idt+9*16, og_idt9, sizeof(og_idt9)) != sizeof(og_idt9)
+       || copyout(gate, offsets.idt+9*16, sizeof(gate)) != sizeof(gate)
+       || memcmp(gate, og_idt9, sizeof(gate)))
+        failures++;
+    if(copyin(offsets.idt+179*16, og_idt179, sizeof(og_idt179)) != sizeof(og_idt179)
+       || copyout(gate, offsets.idt+179*16, sizeof(gate)) != sizeof(gate)
+       || memcmp(gate, og_idt179, sizeof(gate)))
+        failures++;
+    if(failures)
+    {
+        r0gdb_setup_poisoned = 1;
+        klog_printf("kstuff-ng: DIAG RESTORE_FAILED checks=%d; retry blocked\n", failures);
+        return -1;
+    }
+    klog_printf("kstuff-ng: DIAG RESTORE_VERIFIED IST and IDT readback passed\n");
+    return 0;
+}"""
+
 REPLACEMENTS = (
     ("probe stage declaration", OLD_RIK_HEADER, NEW_RIK_HEADER),
     ("stage 1 setup boundary", OLD_STAGE1, NEW_STAGE1),
@@ -97,6 +174,7 @@ REPLACEMENTS = (
     ("stage 3 bare return boundary", OLD_STAGE3, NEW_STAGE3),
     ("CPU bounds for probe stage 4", OLD_CPU, NEW_CPU),
     ("RSP0 bounds for probe stage 4", OLD_RSP0, NEW_RSP0),
+    ("restore readback and status", OLD_RESTORE, NEW_RESTORE_VERIFIED),
 )
 
 def transform(src: str) -> str:
@@ -113,7 +191,10 @@ def self_test() -> None:
         assert f"RIK_STAGE{stage}" in changed
     assert "cpu >= R0GDB_CPU_COUNT" in changed
     assert "rsp0 >> 48" in changed
-    assert changed.count("r0gdb_restore_gates();") >= 5
+    assert "RIK_STAGE1 RESTORE_VERIFIED" in changed
+    assert "DIAG RESTORE_FAILED" in changed
+    assert "memcmp(gate, og_idt179" in changed
+    assert changed.count("r0gdb_restore_gates();") >= 4
     try:
         transform(changed)
         raise AssertionError("re-application should fail closed")
