@@ -1,10 +1,13 @@
 Upstream: MotoSquid/PS5-Kraken-Jailbreak
-Release: v1.1.0 (Inkjet 1.1-alpha) + reviewed postrelease main fixes
-Pinned upstream commit: f75b43bb430d22b2d63ce3d6b11259d718ae5e30
-Bootstrapper SHA1: cebaa622c6e36789159c384cb668dc8681f64fb0
-Bootstrapper SHA256: 8feb5d5c452bc899cafd3492c63d13e39edad36ef1bfdaf8c9f0e951d46e71fd
+Release: v1.1.0 (Inkjet 1.1-alpha) + December 22, 2026 upstream HEN update
+Pinned upstream commit: 3792bbd4af60b2e3a20929442f8c003cbb0afe0c
+Bootstrapper SHA1: 8c9efcc4341ddda0cbd9c26cfbef48c92cde47e4
+Bootstrapper SHA256: 6b492f1bb5f42479867a74c63fa63525d954a19f8083659cabc13b328f5b91c1
 Bootstrapper bytes: 46504920
 Mode: static GitHub Pages; manual Jailbreak / Load HEN buttons only
 Risk: early alpha, PS5 Safe Mode / user-data loss reports unresolved
 Scope: no LAN DNS/host logs; TCP 9021 and HEN status not physically verified
 Optional experimental kstuff-ng: NOT bundled or auto-loaded
+New HEN binary upstream SHA1: 8c9efcc4341ddda0cbd9c26cfbef48c92cde47e4
+Upstream HEN archive Git blob: ca6286156c5079f97682f779d2f8e5bf19b4f8fc
+Runtime tests on user PS5: NOT PERFORMED

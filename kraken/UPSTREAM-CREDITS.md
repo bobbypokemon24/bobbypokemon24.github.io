@@ -45,16 +45,31 @@ Inkjet / Kraken would not exist without the PS5 homebrew community. Thank you!
   next-generation kstuff built on sleirsgoevy's original kstuff; authors
   **EchoStretch, Drakmor, Pharaoh2k, ArkSama and Fuuko** (GPL-3.0).
 - **[mja00 / kstuff-ng `feat/14.00-no-tf`](https://github.com/mja00/kstuff-ng/tree/feat/14.00-no-tf)** —
-  no-TF 14.xx startup path and experimental P2 FPKG `verifyImage` hook
-  (commit `ceb9959` used for the bundled artifact).
+  no-TF 14.xx startup path, experimental P2 FPKG `verifyImage` hook, and P3
+  FSELF lock-poison hooks (`8823d230`, including `bcf43ccd` / `1b4e0d927f`,
+  used for the current P3 artifact); the no-TF `SYS_mprotect` core-loading
+  widening hook is a local Kraken build change.
 - **[thelogicalgate / PS5-TLG-Jailbreak](https://github.com/thelogicalgate/PS5-TLG-Jailbreak)** —
-  bundled and distributed the prebuilt `kstuff-ng-14.10-notf-fpkgp2.elf`
-  artifact; Kraken redistributes the unmodified ELF with its GPL-3.0 license.
+  bundled and distributed the earlier prebuilt P2 `kstuff-ng-14.10-notf-fpkgp2.elf`
+  artifact (`ceb9959`).
 - **[LNKtwo](https://github.com/LNKtwo)** — independent self-build of `a63e702`
-  and retail 14.10 verification reported in
+  and retail 14.10 FPKG patch-install verification reported in
   [EchoStretch/kstuff-ng issue #89](https://github.com/EchoStretch/kstuff-ng/issues/89).
 - **[drakmor / LibProsperoPKG](https://github.com/drakmor/LibProsperoPKG)** —
-  `HomebrewTest.pkg` test package used for the 14.00 FPKG install/launch tests.
+  `HomebrewTest` test package source used for the 14.00 FPKG install/launch tests.
+
+## RetroArch PS5 folder build (release asset)
+
+- **[Mihawk / PS5_RetroArch](https://github.com/mihawk-99/PS5_RetroArch)** —
+  author of the PS5 RetroArch v4.7.0-beta-4 port, clean-room `libc.prx` shim,
+  Lapy and bundled build scripts (GPL-3.0-or-later, © 2026 Mihawk).
+- **RetroArch / libretro and all core/asset authors** — upstream RetroArch
+  1.22.2 and bundled cores/assets; exact source revisions, licence texts and
+  non-commercial terms are in `PPSA99169/licenses/README.txt` inside the
+  archive.
+- **Kraken** — canonical-NID `libc.prx` hash repair (`f8ef6543…`), folder
+  deployment and `mount-retro.elf`, and retail 14.00 validation. Build details
+  and caveats: [`artifacts/retroarch/README.md`](artifacts/retroarch/README.md).
 
 ## Research archive
 
