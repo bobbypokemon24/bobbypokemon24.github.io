@@ -25,3 +25,11 @@ Scope: the **actual** upstream C/assembly source pinned to `mja00/kstuff-ng@8823
 5. Perform controlled PS5 Slim 14.00 tests with backups, single-run logs, and recovery provisions. Never claim FPKG functionality solely from a success notification.
 
 **Status:** firmware 14.00 source changes prepared and published; binaries unchanged, no successful build or PS5 hardware test verified.
+
+## Follow-up: early kernel access review
+
+Inspected pinned `src/core/r0gdb.c` (Git blob `f80571eaa7c048a1e1ae66ce24d3731fff8789cb`). Its `r0gdb_get_fw_version()` passes `sizeof(mib)` (8 bytes on this ABI) as the output length while writing into a 4-byte `unsigned int version`, and ignores `sysctl` status/returned length. The size mismatch is a concrete source-level risk: a larger-than-expected kernel response could overwrite neighboring stack memory, and a failed response can be misclassified. [Pinned source patch](patches/r0gdb_fw1400.py) corrects the buffer length, checks status and returned length, and, when `KSTUFF_FW1400_ONLY=1`, rejects non-14.00 firmware before assigning the kernel-access bootstrap state.
+
+**This does not fix a confirmed hardware crash**, nor certify any firmware offsets. Existing `fw1400_only.py` provides a later redundant check in `core_main.c`. Neither new source patch is present in the published ELF. No compilation or physical-console validation has occurred in this follow-up.
+
+The `r0gdb_setup()` path also uses `mlock()`, allocates per-CPU gadget stacks, reads and writes TSS descriptors, and installs IDT gates. Its unchecked/partial I/O paths merit further inspection before any experimental hardware build, especially cleanup of partially installed gates and failure paths. Do not alter those paths without a reproducible build and rollback-aware testing.
