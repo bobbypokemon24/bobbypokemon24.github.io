@@ -1,4 +1,4 @@
-name: Build standalone Kraken launcher
+name: Build pinned standalone Kraken launcher
 
 on:
   workflow_dispatch:
@@ -16,52 +16,111 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: true
-      - name: Fetch upstream Inkjet and build Pages-compatible launcher
+      - name: Fetch reviewed upstream Inkjet revision
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 https://github.com/MotoSquid/PS5-Kraken-Jailbreak.git /tmp/kraken-upstream
+          UPSTREAM_SHA=f75b43bb430d22b2d63ce3d6b11259d718ae5e30
+          mkdir -p /tmp/kraken-upstream
+          git -C /tmp/kraken-upstream init -q
+          git -C /tmp/kraken-upstream remote add origin https://github.com/MotoSquid/PS5-Kraken-Jailbreak.git
+          git -C /tmp/kraken-upstream fetch -q --depth 1 origin "$UPSTREAM_SHA"
+          git -C /tmp/kraken-upstream checkout -q --detach FETCH_HEAD
+          test "$(git -C /tmp/kraken-upstream rev-parse HEAD)" = "$UPSTREAM_SHA"
           mkdir -p kraken
           cp -a /tmp/kraken-upstream/document/en/ps5/. kraken/
+          cp /tmp/kraken-upstream/LICENSE kraken/UPSTREAM-LICENSE
+          cp /tmp/kraken-upstream/CREDITS.md kraken/UPSTREAM-CREDITS.md
+      - name: Build hash-checked standalone HEN asset and safety-first launcher
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import hashlib, lzma
+          import hashlib, lzma, re
           upstream = Path('/tmp/kraken-upstream')
+          root = Path('kraken')
           archive = upstream/'artifacts/aniketoshen-1400/bootstrapper.elf.lzma'
-          payload = Path('kraken/bootstrapper.elf')
-          payload.write_bytes(lzma.decompress(archive.read_bytes()))
           expected = (upstream/'artifacts/aniketoshen-1400/bootstrapper.elf.sha1').read_text().strip().split()[0].lower()
-          actual = hashlib.sha1(payload.read_bytes()).hexdigest()
+          raw = lzma.decompress(archive.read_bytes())
+          if not raw.startswith(b'\x7fELF'):
+              raise SystemExit('HEN bootstrapper does not have an ELF header')
+          actual = hashlib.sha1(raw).hexdigest()
           if actual != expected:
-              raise SystemExit(f'bootstrapper SHA1 mismatch: {actual} != {expected}')
-          index = Path('kraken/index.html')
-          html = index.read_text()
-          anchor = "window.INKJET_UI = true;"
-          if html.count(anchor) != 1:
-              raise SystemExit('Upstream Inkjet UI marker changed; not deploying unreviewed changes')
-          html = html.replace(anchor, anchor + "\n      window.HEN_AUTOLOAD_URL = 'https://bobbypokemon24.github.io/kraken/bootstrapper.elf';")
+              raise SystemExit('HEN bootstrapper SHA-1 mismatch: '+actual+' != '+expected)
+          payload = root/'bootstrapper.elf'
+          payload.write_bytes(raw)
+          index = root/'index.html'
+          html = index.read_text(encoding='utf-8')
+          marker = 'window.INKJET_UI = true;'
+          if html.count(marker) != 1:
+              raise SystemExit('Upstream UI marker changed; refusing automatic site upgrade')
+          # No automatic jailbreak or HEN loading from URL parameters.
+          safe = marker + """
+      window.AUTO_JAILBREAK = false;
+      window.HEN_AUTO_LOAD = false;
+      window.HEN_AUTOLOAD_URL = 'https://bobbypokemon24.github.io/kraken/bootstrapper.elf';"""
+          html = html.replace(marker, safe, 1)
+          intro = '<div class="sub">Kraken Jailbreak Chain · PS5 14.00–14.10</div>'
+          if html.count(intro) != 1:
+              raise SystemExit('Upstream launch layout changed; refusing automatic update')
+          notice = '''<section role="alert" aria-label="Experimental firmware warning" style="margin:12px 0;padding:13px 15px;border:2px solid #d99b4c;border-radius:9px;background:#322519;color:#ffe6bf;font:13px/1.5 system-ui,sans-serif">
+            <strong>WARNING — INKJET 1.1 ALPHA. BACK UP YOUR SAVES BEFORE USING.</strong>
+            Community testers report PS5 14.00 / 14.10 entering Safe Mode after shutdown or crashes, sometimes requiring a system reinstall that deletes all user data. The cause is unresolved. Avoid Rest Mode, unplugging or hard shutdown while HEN is active. No jailbreak or HEN run starts automatically on this site. The optional experimental kstuff-ng is NOT auto-loaded.
+            <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/issues/5" style="color:#9bdeff">Known data-loss issue</a>
+            · <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/releases/tag/v1.1.0" style="color:#9bdeff">Release notes</a>
+          </section>'''
+          html = html.replace(intro, intro+'\n      '+notice, 1)
           html = html.replace('<title>Inkjet — PS5 14.00–14.10 Jailbreak Launcher</title>',
-                              '<title>Kraken / Inkjet — PS5 14.00–14.10 Standalone</title>')
-          index.write_text(html)
-          Path('kraken/BUILD_INFO.txt').write_text(
-              f'Upstream: MotoSquid/PS5-Kraken-Jailbreak\\n'
-              f'Commit: {__import__("subprocess").check_output(["git","-C",str(upstream),"rev-parse","HEAD"],text=True).strip()}\\n'
-              f'Bootstrapper SHA1: {actual}\\n'
-              'Mode: static GitHub Pages; PS5 direct bootstrapper pull over loopback TCP 9021.\\n'
-              'This build does not provide DNS interception, server telemetry or a guarantee of jailbreak/HEN success.\\n'
-          )
+                              '<title>Kraken / Inkjet 1.1-alpha — PS5 14.00–14.10 Standalone</title>',1)
+          if html.count('window.HEN_AUTOLOAD_URL =') != 1:
+              raise SystemExit('HEN launch URL injection is ambiguous')
+          if html.count('window.AUTO_JAILBREAK = false;') != 1 or html.count('window.HEN_AUTO_LOAD = false;') != 1:
+              raise SystemExit('Automatic execution was not disabled')
+          index.write_text(html,encoding='utf-8')
+          sha = hashlib.sha256(raw).hexdigest()
+          rev = 'f75b43bb430d22b2d63ce3d6b11259d718ae5e30'
+          lines = [
+              'Upstream: MotoSquid/PS5-Kraken-Jailbreak',
+              'Release: v1.1.0 (Inkjet 1.1-alpha) + reviewed postrelease main fixes',
+              'Pinned upstream commit: '+rev,
+              'Bootstrapper SHA1: '+actual,
+              'Bootstrapper SHA256: '+sha,
+              'Bootstrapper bytes: '+str(len(raw)),
+              'Mode: static GitHub Pages; manual Jailbreak / Load HEN buttons only',
+              'Risk: early alpha, PS5 Safe Mode / user-data loss reports unresolved',
+              'Scope: no LAN DNS/host logs; TCP 9021 and HEN status not physically verified',
+              'Optional experimental kstuff-ng: NOT bundled or auto-loaded',
+          ]
+          (root/'BUILD_INFO.txt').write_text('\n'.join(lines)+'\n',encoding='utf-8')
+          # Static path + JS syntax validation must pass before any push.
+          for relative in [
+              'index.html','src/main.js','src/core.js','src/webkit/arw.js',
+              'src/native/boot.js','src/native/rop.js','src/native/call.js',
+              'src/native/arena.js','src/userland.js',
+              'src/poc/payload.probe757.js','src/poc/payload.probe1410.js',
+              'src/poc/probe757_payload.elf','bootstrapper.elf',
+              'UPSTREAM-LICENSE','UPSTREAM-CREDITS.md',
+          ]:
+              if not (root/relative).is_file():
+                  raise SystemExit('Missing required Kraken resource: '+relative)
+          for reference in re.findall(r'<script[^>]+src=["\x27]([^"\x27]+)',html):
+              reference = reference.split('?',1)[0]
+              if not reference.startswith(('http://','https://','/')) and not (root/reference).is_file():
+                  raise SystemExit('Broken local script reference: '+reference)
+          print('Verified pinned SHA, HEN hash, ELF header, warnings, launcher modes, local scripts and assets.')
           PY
-          test -s kraken/src/main.js
-          test -s kraken/src/poc/payload.probe757.js
-          test -s kraken/src/poc/payload.probe1410.js
-          test -s kraken/bootstrapper.elf
-          grep -q HEN_AUTOLOAD_URL kraken/index.html
-          echo "Static Kraken assets and bootstrapper prepared."
-      - name: Commit verified standalone files
+          node --check kraken/src/main.js
+          node --check kraken/src/poc/payload.probe757.js
+          node --check kraken/src/poc/payload.probe1410.js
+          node --check kraken/src/webkit/arw.js
+          node --check kraken/src/native/boot.js
+      - name: Commit verified Kraken upgrade only
         shell: bash
         run: |
           set -euo pipefail
@@ -69,8 +128,9 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A kraken/
           if git diff --cached --quiet; then
-            echo 'No Kraken changes to publish.'
+            echo 'Kraken already matches pinned reviewed source.'
           else
-            git commit -m 'Publish upstream Kraken static launcher and HEN bootstrapper'
+            git commit -m 'Upgrade Kraken Inkjet to pinned 1.1-alpha with safety warning and verified bootstrapper'
+            git pull --rebase origin main
             git push origin HEAD:main
           fi
