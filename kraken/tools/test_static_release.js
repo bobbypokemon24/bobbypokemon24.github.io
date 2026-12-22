@@ -50,13 +50,13 @@ check('host-only HEN status not mistaken for GitHub Pages status',()=>{
   assert.match(main, /if \(globalThis\.HEN_AUTOLOAD_URL\)/);
   assert.match(index,/Known data-loss issue/);
 });
-check('published bootstrapper matches pinned original (not untested newer upstream)',()=>{
+check('published bootstrapper matches pinned December 22 upstream artifact',()=>{
   const f = file('bootstrapper.elf');
   const n = fs.statSync(f).size;
-  assert.equal(n,46504920,'original bootstrapper size unexpectedly changed');
+  assert.equal(n,46504920,'pinned bootstrapper size unexpectedly changed');
   const sha=crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
-  assert.equal(sha,'8feb5d5c452bc899cafd3492c63d13e39edad36ef1bfdaf8c9f0e951d46e71fd');
-  assert.match(info,/Pinned upstream commit: f75b43bb430d22b2d63ce3d6b11259d718ae5e30/);
+  assert.equal(sha,'6b492f1bb5f42479867a74c63fa63525d954a19f8083659cabc13b328f5b91c1');
+  assert.match(info,/Pinned upstream commit: 3792bbd4af60b2e3a20929442f8c003cbb0afe0c/);
 });
 check('JavaScript source parses',()=>{
   for(const asset of ['src/main.js','src/core.js','src/userland.js','src/poc/payload.probe757.js'])
