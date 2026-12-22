@@ -62,9 +62,9 @@ jobs:
               raise SystemExit('Upstream UI marker changed; refusing automatic site upgrade')
           # No automatic jailbreak or HEN loading from URL parameters.
           safe = marker + """
-      window.AUTO_JAILBREAK = false;
-      window.HEN_AUTO_LOAD = false;
-      window.HEN_AUTOLOAD_URL = 'https://bobbypokemon24.github.io/kraken/bootstrapper.elf';"""
+          window.AUTO_JAILBREAK = false;
+          window.HEN_AUTO_LOAD = false;
+          window.HEN_AUTOLOAD_URL = 'https://bobbypokemon24.github.io/kraken/bootstrapper.elf';"""
           html = html.replace(marker, safe, 1)
           intro = '<div class="sub">Kraken Jailbreak Chain · PS5 14.00–14.10</div>'
           if html.count(intro) != 1:
