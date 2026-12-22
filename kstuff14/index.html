@@ -36,11 +36,17 @@ hr{border:0;border-top:1px solid #32445a}
   <p><a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/issues/5">Known PS5 recovery risk</a> ·
   <a href="https://github.com/mja00/kstuff-ng/tree/feat/14.00-no-tf">Experimental upstream source</a></p>
 </section>
+<section class="card" aria-label="Newer firmware 14.00 candidate">
+<h2>Newer 14.00 P3 + mprotect build (optional)</h2>
+<p><strong>MotoSquid's December 22 build</strong> has reported retail firmware 14.00 FPKG/FSELF and RetroArch core-loading results on another PS5. This newer variant is <strong>not verified on your PS5 Slim</strong> and has not been merged with our separate experimental TSS/IDT hardening.</p>
+<p><a href="./motosquid-p3/"><strong>View the newer 14.00 P3 build, provenance and SHA-256</strong></a> (manual download only; no automatic execution).</p>
+<p class="muted">The <strong>Send experimental kstuff</strong> button below still points to the original older <code>./kstuff.elf</code>. No replacement or background load was enabled.</p>
+</section>
 <section class="card">
 <h2>Verified build identity</h2>
 <dl>
 <dt>Source</dt><dd><a href="https://github.com/mja00/kstuff-ng/commit/8823d2308273b7bfbac85cbf9fc6e7c2935ded5a">mja00/kstuff-ng, commit 8823d230</a></dd>
-<dt>Firmware target</dt><dd>14.00–14.10 experimental path</dd>
+<dt>Firmware target</dt><dd>14.00 — legacy experimental build (shared upstream 14.x code path; not retail-verified here)</dd>
 <dt>Build flags</dt><dd><code>KSTUFF_KELF_NO_TF=1, KSTUFF_FPKG_P2=1, KSTUFF_FSELF_P3=1, KSTUFF_FSELF_P3_NOXO=1, FPKG_FW_14_PLUS=1</code></dd>
 </dl>
 <p><a href="./kstuff.elf" download>Download experimental kstuff.elf</a> · <a href="./kstuff.elf.sha256">SHA-256</a> · <a href="./BUILD_INFO.txt">Build information</a></p>
@@ -52,7 +58,7 @@ hr{border:0;border-top:1px solid #32445a}
 <p>Step 2: Open <strong>this page on the PS5 browser</strong>, not Safari on your iPhone. 127.0.0.1 means the *device opening this page*; on an iPhone it would point to the iPhone.</p>
 <p>Step 3: Confirm these statements before a single send. Your confirmation doesn't verify console state automatically.</p>
 <form id="checklist">
-<label><input type="checkbox" id="fw"> My console is firmware 14.00 or 14.10, and I have backed up important data.</label>
+<label><input type="checkbox" id="fw"> My console is firmware 14.00, and I have backed up important data.</label>
 <label><input type="checkbox" id="jb"> The Kraken jailbreak is complete and ★Debug Settings is visible.</label>
 <label><input type="checkbox" id="nohen"> I have NOT loaded AniketosHEN or any other kstuff since this boot.</label>
 <label><input type="checkbox" id="manual"> I understand this is an experimental kernel payload and I will send it only once.</label>
