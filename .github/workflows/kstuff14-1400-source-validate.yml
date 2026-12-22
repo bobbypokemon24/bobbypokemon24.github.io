@@ -28,6 +28,7 @@ jobs:
           python3 kstuff14/patches/fw1400_only.py --self-test
           python3 kstuff14/patches/r0gdb_fw1400.py --self-test
           python3 kstuff14/patches/r0gdb_tss_idt_fw1400.py --self-test
+          python3 kstuff14/patches/rik_probe_fw1400.py --self-test
       - name: Fetch pinned upstream kstuff-ng source
         env:
           SHA: 8823d2308273b7bfbac85cbf9fc6e7c2935ded5a
@@ -42,11 +43,13 @@ jobs:
           python3 kstuff14/patches/diagnostic_hardening.py "$RUNNER_TEMP/kstuff-ng"
           python3 kstuff14/patches/r0gdb_tss_idt_fw1400.py "$RUNNER_TEMP/kstuff-ng"
           python3 kstuff14/patches/fw1400_only.py "$RUNNER_TEMP/kstuff-ng"
+          python3 kstuff14/patches/rik_probe_fw1400.py "$RUNNER_TEMP/kstuff-ng"
           git -C "$RUNNER_TEMP/kstuff-ng" diff --check
           grep -q 'r0gdb_setup_poisoned = 1' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
           grep -q 'r0gdb_setup_poisoned = 0' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
           grep -q 'size != sizeof(version)' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
           grep -q 'selected_fw != 0x1400' "$RUNNER_TEMP/kstuff-ng/src/core/core_main.c"
+          grep -q 'RIK_STAGE1 restore attempted' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
           git -C "$RUNNER_TEMP/kstuff-ng" diff --stat
           echo 'PASS: 14.00 source patch validation; no ELF built or deployed'
       - name: Host C sanitizer fault injection for 14.00 setup and first mocked call
