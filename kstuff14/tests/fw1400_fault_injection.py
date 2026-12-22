@@ -13,7 +13,8 @@ import tempfile
 
 GADGET = "static int initialize_gadget_stack(uint64_t gadget_stack)\n{"
 SETUP = "static int r0gdb_setup(void)\n{"
-RESTORE = "static void r0gdb_restore_gates(void)\n{"
+RESTORE_VOID = "static void r0gdb_restore_gates(void)\n{"
+RESTORE_INT = "static int r0gdb_restore_gates(void)\n{"
 ROP = "static uint64_t rop_kfncall(uint64_t fn, const uint64_t* args)\n{"
 
 def region(src: str, begin: str, end: str) -> str:
@@ -52,6 +53,7 @@ static uint64_t kframe, uretframe, kstack, iret;
 
 static int simulated_mlock_failure, simulated_bind_failure, simulated_cpu, simulated_cpu_second, cpu_lookup_count, allocation_idx;
 static int fail_read_at, fail_write_at, fail_gadget_at, fail_restore_at;
+static int lie_write_at;
 static int reads, writes, gadget_writes, rop_executions;
 static int write_failed_once, restore_failed_once;
 
@@ -93,6 +95,10 @@ static ssize_t copyin(uint64_t dst, const void* src, size_t n) {
     void* p = mapped(dst,n);
     require(p != NULL, "copyin address mapped");
     ++writes;
+    if(writes==lie_write_at) {
+        // Simulate an underlying write primitive incorrectly reporting success.
+        return (ssize_t)n;
+    }
     if(writes==fail_write_at && !write_failed_once) {
         write_failed_once=1;
         size_t partial=n/2;
@@ -151,6 +157,7 @@ static void reset(void) {
     init_run=0; r0gdb_setup_poisoned=0; simulated_mlock_failure=0;
     simulated_bind_failure=0; simulated_cpu=0; simulated_cpu_second=-1000; cpu_lookup_count=0; allocation_idx=0;
     fail_read_at=-1; fail_write_at=-1; fail_gadget_at=-1; fail_restore_at=-1;
+    lie_write_at=-1;
     reads=0; writes=0; gadget_writes=0; rop_executions=0;
     write_failed_once=0; restore_failed_once=0;
     memset(gadget_stacks,0,sizeof(gadget_stacks));
@@ -180,9 +187,26 @@ int main(void) {
     require(init_run && !r0gdb_setup_poisoned, "success marks initialized");
     require(memcmp(tss, original_tss, sizeof(tss))!=0, "TSS gates modified on success");
     require(memcmp(idt, original_idt, sizeof(idt))!=0, "IDT gates modified on success");
-    r0gdb_restore_gates();
+    require(test_restore()==0, "TSS/IDT restoration returns success when verified");
     unchanged();
     ++count;
+
+#if RESTORE_HAS_RESULT
+    reset();
+    require(r0gdb_setup()==0, "verified restore test setup");
+    lie_write_at=20; // Setup writes 16 TSS + 3 IDT entries. First restoration silently no-ops.
+    require(test_restore()!=0, "readback detects a false-successful restore write");
+    require(r0gdb_setup_poisoned, "failed restore readback latches retry prohibition");
+    require(memcmp(tss,original_tss,sizeof(tss))!=0, "fault model left TSS changed");
+    ++count;
+
+    reset();
+    require(r0gdb_setup()==0, "verified restore short-read setup");
+    fail_read_at=20; // 19 preflight reads; first restore copyout is short.
+    require(test_restore()!=0, "short restoration read reports failure");
+    require(r0gdb_setup_poisoned, "short restoration read blocks retry");
+    ++count;
+#endif
 
     reset();
     simulated_mlock_failure=1;
@@ -288,8 +312,14 @@ int main(void) {
 def run(patched_source: pathlib.Path) -> None:
     src = patched_source.read_text(encoding="utf-8")
     gadget = region(src, GADGET, "\nstatic int find_current_tss_cpu(void)")
-    setup = region(src, SETUP, "\nstatic void r0gdb_restore_gates(void)")
-    restore = region(src, RESTORE, "\nstatic int set_user_gsbase(uint64_t base);")
+    if RESTORE_INT in src:
+        restore_signature, has_result = RESTORE_INT, True
+    elif RESTORE_VOID in src:
+        restore_signature, has_result = RESTORE_VOID, False
+    else:
+        raise ValueError("Missing known TSS/IDT restore signature")
+    setup = region(src, SETUP, "\n" + restore_signature)
+    restore = region(src, restore_signature, "\nstatic int set_user_gsbase(uint64_t base);")
     first_call = region(src, ROP, "\nvoid r0gdb_cleanup(void)")
     if "r0gdb_setup_poisoned" not in setup or "rollback:" not in setup:
         raise RuntimeError("Expected patched firmware 14.00 setup, not upstream implementation")
@@ -300,7 +330,16 @@ def run(patched_source: pathlib.Path) -> None:
     setup = setup.replace("_start", "test_image").replace("_end", "(test_image + sizeof(test_image))")
     if "_start" in setup or "_end" in setup:
         raise RuntimeError("Linker image substitution incomplete")
-    c_source = PREFIX + "\n" + gadget + "\n" + setup + "\n" + restore + "\n" + first_call + "\n" + TESTS
+    wrapper = (
+        "static int test_restore(void) { return r0gdb_restore_gates(); }\n"
+        if has_result else
+        "static int test_restore(void) { r0gdb_restore_gates(); return 0; }\n"
+    )
+    c_source = (
+        ("#define RESTORE_HAS_RESULT %d\n" % int(has_result))
+        + PREFIX + "\n" + gadget + "\n" + setup + "\n"
+        + restore + "\n" + wrapper + first_call + "\n" + TESTS
+    )
     with tempfile.TemporaryDirectory(prefix="fw1400-fault-") as tmp:
         src_file = pathlib.Path(tmp) / "harness.c"
         exe = pathlib.Path(tmp) / "test-harness"
