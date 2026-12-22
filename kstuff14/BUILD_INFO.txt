@@ -1,0 +1,12 @@
+Payload: kstuff-ng experimental no-TF firmware 14.00/14.10 build
+Upstream: https://github.com/mja00/kstuff-ng/tree/feat/14.00-no-tf
+Exact source commit: 8823d2308273b7bfbac85cbf9fc6e7c2935ded5a
+PS5 Payload SDK tag: v0.50
+PS5 Payload SDK digest: 2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2
+Build target: PS5 x86-64 ELF, Ubuntu 24.04 GitHub Actions
+Build flags: KSTUFF_KELF_NO_TF=1 KSTUFF_FPKG_P2=1 KSTUFF_FSELF_P3=1 KSTUFF_FSELF_P3_NOXO=1 FPKG_FW_14_PLUS=1
+Payload size: 2062952 bytes
+Payload SHA-256: eb323560046e23c43478ef8207e992995d0b312ed0ec938b01aa60ea40bfb967
+Warning: Experimental, kernel panic and potential user data loss are possible
+Runtime status: NOT tested on physical PS5 by this workflow
+Execution policy: MANUAL ONLY, never loaded automatically or with HEN
