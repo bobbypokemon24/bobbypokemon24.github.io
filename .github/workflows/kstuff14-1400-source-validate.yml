@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'kstuff14/patches/**'
+      - 'kstuff14/tests/**'
       - '.github/workflows/kstuff14-1400-source-validate.yml'
   workflow_dispatch:
 permissions:
@@ -17,6 +18,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             kstuff14/patches
+            kstuff14/tests
             .github/workflows/kstuff14-1400-source-validate.yml
       - name: Python syntax and patch self-tests
         run: |
@@ -47,3 +49,7 @@ jobs:
           grep -q 'selected_fw != 0x1400' "$RUNNER_TEMP/kstuff-ng/src/core/core_main.c"
           git -C "$RUNNER_TEMP/kstuff-ng" diff --stat
           echo 'PASS: 14.00 source patch validation; no ELF built or deployed'
+      - name: Host C sanitizer fault injection for 14.00 setup and first mocked call
+        run: |
+          set -euo pipefail
+          python3 kstuff14/tests/fw1400_fault_injection.py "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
