@@ -1,0 +1,17 @@
+Variant: Optional MotoSquid kstuff-ng P3 + no-TF SYS_mprotect, firmware 14.00 only
+Upstream: https://github.com/MotoSquid/PS5-Kraken-Jailbreak
+Exact upstream repository commit: 3792bbd4af60b2e3a20929442f8c003cbb0afe0c
+Upstream original ELF path: artifacts/kstuff/kstuff-ng-14.00-notf-fpkgp2-p3.elf
+Upstream original Git blob: a8da75a6428bb9485097e13ebbd2dc5cb6d2e443
+ELF SHA-256: 86ef057dfb1bbd787b0c8e8e9d388bb48a9a5ed6f142172c64031a5ba8cdd0d5
+ELF bytes: 2073600
+Local source patch: SOURCE-PATCH.patch (upstream Git blob 1924d784e48c0af937ffea7180ee30fc085072fe)
+Upstream GPL license Git blob: f288702d2fa16d3cdf0035b15a9fcbc552cd88e7
+Publication workflow run: https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51161055714
+Source engine: mja00/kstuff-ng feat/14.00-no-tf at 8823d2308273b7bfbac85cbf9fc6e7c2935ded5a plus MotoSquid local mprotect patch
+Testing evidence: MotoSquid reports retail PS5 14.00 testing on CFI-7119 B01X, NOT verified on owner PS5 Slim
+Owner PS5 Slim firmware 14.00 testing: NOT PERFORMED
+Status: EXPERIMENTAL / manual download only / NOT automatically launched
+HEN loading and Kraken launcher: UNCHANGED
+Existing kstuff14 original and hardened ELF files: UNCHANGED
+Potential crash/Safe Mode/data loss risk remains
