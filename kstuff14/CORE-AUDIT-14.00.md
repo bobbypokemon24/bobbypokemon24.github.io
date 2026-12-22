@@ -75,3 +75,13 @@ This is **source transformation validation only**. It is not a compilation of th
 - **Not validated:** physical PS5 Slim 14.00 execution, first kfncall, FPKG/FSELF runtime behavior, source offset correctness, recovery after partial kernel writes, or safe shutdown. Build success is not a runtime guarantee.
 
 Toolchain output included linker warnings concerning relocation/textrel and an assembler object lacking `.note.GNU-stack`; these are not compiler errors, but should be investigated in a later binary-hardening review rather than described as cleared.
+
+## Firmware 14.00 first-call / TSS/IDT fault injection — 2026-12-22
+
+Added [`tests/fw1400_fault_injection.py`](tests/fw1400_fault_injection.py), which extracts the **actual patched** `initialize_gadget_stack`, `r0gdb_setup`, `r0gdb_restore_gates`, and early `rop_kfncall` C bodies from the pinned source checkout. It substitutes host-side implementations of `copyout`, `copyin`, `kwrite20`, `kmalloc`, firmware-independent CPU selection, `mlock`, and the final kernel execution trampoline. The host harness is compiled with `cc -std=gnu11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined`.
+
+**Result:** [GitHub Actions run #51013544223](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51013544223) passed all **124 deterministic host cases**. Coverage includes successful setup/restore; pre-mutation mlock, CPU-affinity, and CPU-selection failures; 19 truncated TSS/IDT reads; 80 gadget-write failures; 19 partial TSS/IDT writes (with post-failure rollback and retry-latch assertions); one deliberately failed restoration; and one first mocked kernel-call scenario that verifies blocked execution after failed setup and an issued call after setup. These checks executed under ASan and UBSan without reported errors.
+
+The initial CI attempt (run #51013449965) failed solely because a harness stub was unused with `-Werror`; the unused stub was removed and the succeeding run passed. The patched PS5 source itself was **not modified** in this follow-up, and the previously compiled 14.00 ELF remains unchanged.
+
+**Boundaries:** The harness models synchronous partial copyin/copyout failures but **cannot** reproduce hardware concurrency, interrupt delivery, kernel scheduling, asynchronous panics, actual firmware offsets, privileged stack transitions, or true exploit side effects. The mocked `run_in_kernel_rop` is not real kernel execution. Hardware stability and FPKG/FSELF functionality remain unverified.
