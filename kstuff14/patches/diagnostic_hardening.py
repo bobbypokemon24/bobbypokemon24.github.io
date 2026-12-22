@@ -10,6 +10,8 @@ emulation, payload startup, or kernel hooks. They are strictly diagnostics:
      as proposed in mja00/kstuff-ng pull request #2 (unmerged).
   2. Handle partial/failed diagnostic log writes and fsync errors, recording
      a dropped-buffer count instead of reporting a false successful drain.
+  3. Bound the diagnostics queue copy using subtraction instead of potentially
+     overflowing size_t addition; refuse corrupt queue lengths.
 
 Refuses unknown source revisions or missing/duplicated anchor sequences.
 It does not assert any runtime stability improvement; on-device testing is
@@ -25,6 +27,24 @@ UPSTREAM_COMMIT = "8823d2308273b7bfbac85cbf9fc6e7c2935ded5a"
 SOURCE_GIT_BLOB_SHA = "6e448b6eea909ae8c7ca5d1ec364f78a1b0508db"
 
 # Source fragments are strict: if upstream changes, re-audit before applying.
+OLD_QUEUE = """    if(q->len + n <= sizeof(q->buf))
+    {
+        memcpy(q->buf + q->len, s, n);
+        q->len += n;
+    }
+    else
+        __atomic_add_fetch(&q->dropped, 1, __ATOMIC_RELAXED);
+"""
+NEW_QUEUE = """    // Keep queue bounds valid even when n is very large or state is corrupted.
+    if(q->len <= sizeof(q->buf) && n <= sizeof(q->buf) - q->len)
+    {
+        memcpy(q->buf + q->len, s, n);
+        q->len += n;
+    }
+    else
+        __atomic_add_fetch(&q->dropped, 1, __ATOMIC_RELAXED);
+"""
+
 OLD_INCLUDE = "#include <fcntl.h>\n#include <stdarg.h>\n"
 NEW_INCLUDE = "#include <fcntl.h>\n#include <errno.h>\n#include <stdarg.h>\n"
 
@@ -93,6 +113,7 @@ NEW_LOG = """        if(fd < 0)
 """
 
 PATCHES = [
+    ("overflow-safe diagnostic queue", OLD_QUEUE, NEW_QUEUE),
     ("errno include", OLD_INCLUDE, NEW_INCLUDE),
     ("kernel thread-pointer guard", OLD_THREAD, NEW_THREAD),
     ("bounded write/fsync error handling", OLD_LOG, NEW_LOG),
@@ -126,7 +147,7 @@ def self_test() -> None:
     else:
         raise AssertionError("Patch must not be silently reapplied")
     assert changed.startswith("BEFORE\n") and changed.endswith("\nAFTER\n")
-    print("PASS: 3 fail-closed source patch checks")
+    print("PASS: 4 fail-closed source patch checks")
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -146,7 +167,7 @@ def main() -> None:
     source = raw.decode("utf-8")
     patched = transform(source).encode("utf-8")
     main_c.write_bytes(patched)
-    print("PASS: patched three diagnostic-only cases, upstream blob verified")
+    print("PASS: patched four diagnostic-only cases, upstream blob verified")
     print("New source SHA256:", hashlib.sha256(patched).hexdigest())
     print("No changes to kernel hook algorithms, FPKG/FSELF, firmware offsets or loader")
 
