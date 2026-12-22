@@ -1,0 +1,177 @@
+name: Build hardened diagnostic kstuff-ng 14.00 (manual only)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kstuff14-hardened-build.yml'
+      - 'kstuff14/patches/diagnostic_hardening.py'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kstuff14-hardened-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out this website repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Fetch exact upstream experimental revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA=8823d2308273b7bfbac85cbf9fc6e7c2935ded5a
+          git clone -q --filter=blob:none --no-checkout https://github.com/mja00/kstuff-ng.git "$RUNNER_TEMP/kstuff-ng"
+          git -C "$RUNNER_TEMP/kstuff-ng" fetch -q origin "$SHA"
+          git -C "$RUNNER_TEMP/kstuff-ng" checkout -q --detach "$SHA"
+          test "$(git -C "$RUNNER_TEMP/kstuff-ng" rev-parse HEAD)" = "$SHA"
+          git -C "$RUNNER_TEMP/kstuff-ng" submodule update --init --recursive
+          test -f "$RUNNER_TEMP/kstuff-ng/module/BearSSL/src/ssl/ssl_engine.c"
+          test -f "$RUNNER_TEMP/kstuff-ng/module/isa-l_crypto/include/isa-l_crypto/aes_xts.h"
+          echo "KSTUFF_SOURCE_SHA=$SHA" >> "$GITHUB_ENV"
+
+      - name: Validate and apply defensive diagnostic source patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 kstuff14/patches/diagnostic_hardening.py --self-test
+          python3 kstuff14/patches/diagnostic_hardening.py "$RUNNER_TEMP/kstuff-ng"
+          git -C "$RUNNER_TEMP/kstuff-ng" diff --check
+          echo 'Validated 3 diagnostic-only modifications against pinned Git blob; no kernel hooks changed'
+
+      - name: Install reproducible PS5 build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential binutils clang-18 lld-18 llvm-18 nasm yasm unzip
+
+      - name: Resolve verified PS5 Payload SDK release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/ps5-payload-dev/sdk/releases/latest > "$RUNNER_TEMP/sdk-release.json"
+          python3 - <<'PY'
+          import json, os, re
+          source = os.path.join(os.environ['RUNNER_TEMP'], 'sdk-release.json')
+          with open(source, encoding='utf-8') as fh:
+              release = json.load(fh)
+          assets = [item for item in release.get('assets', []) if item.get('name') == 'ps5-payload-sdk.zip']
+          if len(assets) != 1:
+              raise SystemExit('Expected exactly one PS5 Payload SDK ZIP')
+          url = assets[0].get('browser_download_url', '')
+          digest = assets[0].get('digest', '')
+          if not url.startswith('https://github.com/ps5-payload-dev/sdk/releases/download/'):
+              raise SystemExit('Unrecognized SDK download host')
+          if re.fullmatch(r'sha256:[0-9a-fA-F]{64}', digest) is None:
+              raise SystemExit('SDK release did not provide its SHA-256 digest')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as fh:
+              fh.write(f'SDK_URL={url}\nSDK_SHA256={digest[7:]}\nSDK_TAG={release["tag_name"]}\n')
+          print('SDK tag:',release['tag_name'])
+          PY
+
+      - name: Install hash-verified PS5 SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 "$SDK_URL" -o "$RUNNER_TEMP/ps5-payload-sdk.zip"
+          printf '%s  %s\n' "$SDK_SHA256" "$RUNNER_TEMP/ps5-payload-sdk.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/ps5-payload-sdk.zip" -d "$RUNNER_TEMP"
+          test -f "$RUNNER_TEMP/ps5-payload-sdk/toolchain/prospero.mk"
+          echo "PS5_PAYLOAD_SDK=$RUNNER_TEMP/ps5-payload-sdk" >> "$GITHUB_ENV"
+
+      - name: Build SQLite 3.46.1 as required by upstream
+        shell: bash
+        env:
+          SQLITE_URL: https://www.sqlite.org/2024/sqlite-amalgamation-3460100.zip
+          SQLITE_SHA256: 77823cb110929c2bcb0f5d48e4833b5c59a8a6e40cdea3936b99e199dbbe5784
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 "$SQLITE_URL" -o "$RUNNER_TEMP/sqlite.zip"
+          printf '%s  %s\n' "$SQLITE_SHA256" "$RUNNER_TEMP/sqlite.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/sqlite.zip" -d "$RUNNER_TEMP"
+          src="$RUNNER_TEMP/sqlite-amalgamation-3460100"
+          "$PS5_PAYLOAD_SDK/bin/prospero-clang" -O2 -fPIC \
+            -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_LOAD_EXTENSION \
+            -c "$src/sqlite3.c" -o "$RUNNER_TEMP/sqlite3.o"
+          mkdir -p "$PS5_PAYLOAD_SDK/target/user/homebrew/lib"
+          "$PS5_PAYLOAD_SDK/bin/prospero-ar" rcs \
+            "$PS5_PAYLOAD_SDK/target/user/homebrew/lib/libsqlite3.a" "$RUNNER_TEMP/sqlite3.o"
+          cp "$src/sqlite3.h" "$PS5_PAYLOAD_SDK/target/include/sqlite3.h"
+
+      - name: Compile pinned branch with defensive diagnostics (NOT executed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/kstuff-ng"
+          make -j"$(nproc)" \
+            KSTUFF_KELF_NO_TF=1 \
+            KSTUFF_FPKG_P2=1 \
+            KSTUFF_FSELF_P3=1 \
+            KSTUFF_FSELF_P3_NOXO=1 \
+            FPKG_FW_14_PLUS=1
+          test -s kstuff.elf
+          readelf -h kstuff.elf | grep -q 'Class:[[:space:]]*ELF64'
+          readelf -h kstuff.elf | grep -q 'Machine:[[:space:]]*Advanced Micro Devices X86-64'
+
+      - name: Verify ELF, SHA-256 and create provenance metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p kstuff14/hardened
+          cp "$RUNNER_TEMP/kstuff-ng/kstuff.elf" kstuff14/hardened/kstuff.elf
+          (cd kstuff14/hardened && sha256sum kstuff.elf > kstuff.elf.sha256 && sha256sum -c kstuff.elf.sha256)
+          {
+            echo 'Payload: kstuff-ng experimental no-TF firmware 14.00/14.10, locally hardened diagnostics'
+            echo 'Upstream: https://github.com/mja00/kstuff-ng/tree/feat/14.00-no-tf'
+            echo "Exact source commit: $KSTUFF_SOURCE_SHA"
+            echo "PS5 Payload SDK tag: $SDK_TAG"
+            echo "PS5 Payload SDK digest: $SDK_SHA256"
+            echo 'Build target: PS5 x86-64 ELF, Ubuntu 24.04 GitHub Actions'
+            echo 'Patch source: kstuff14/patches/diagnostic_hardening.py (verified Git blob + 3 guarded diagnostics changes)'
+            echo 'Changes: status reporter kernel-thread-pointer range check; bounded log writes; detection of failed writes/fsync'
+            echo 'Functional scope: no changes to kernel patch handlers, FPKG/FSELF emulation, firmware offsets or payload startup'
+            echo 'Build flags: KSTUFF_KELF_NO_TF=1 KSTUFF_FPKG_P2=1 KSTUFF_FSELF_P3=1 KSTUFF_FSELF_P3_NOXO=1 FPKG_FW_14_PLUS=1'
+            echo "Payload size: $(wc -c < kstuff14/hardened/kstuff.elf) bytes"
+            echo "Payload SHA-256: $(sha256sum kstuff14/hardened/kstuff.elf | cut -d ' ' -f 1)"
+            echo 'Warning: Experimental, kernel panic and potential user data loss are possible'
+            echo 'Runtime status: NOT tested on physical PS5 by this workflow'
+            echo 'Execution policy: MANUAL ONLY, never loaded automatically or with HEN'
+          } > kstuff14/hardened/BUILD_INFO.txt
+          test "$(git diff --name-only -- .github/workflows/kraken-standalone.yml kraken | wc -l)" -eq 0
+
+      - name: Upload downloadable GitHub Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kstuff14-hardened-diagnostics-manual-only
+          path: |
+            kstuff14/hardened/kstuff.elf
+            kstuff14/hardened/kstuff.elf.sha256
+            kstuff14/hardened/BUILD_INFO.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish verified artifact to separate GitHub Pages folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kstuff14/hardened/kstuff.elf kstuff14/hardened/kstuff.elf.sha256 kstuff14/hardened/BUILD_INFO.txt
+          if git diff --cached --quiet; then
+            echo 'Identical artifact already present; no update needed'
+          else
+            git commit -m 'Publish distinct diagnostic-hardened kstuff14 ELF (manual only; no auto-load)'
+            git push origin HEAD:main
+          fi
