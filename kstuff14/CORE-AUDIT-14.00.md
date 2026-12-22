@@ -104,3 +104,19 @@ The revised artifact-only [build-validation workflow](../.github/workflows/kstuf
 - The artifact ZIP was downloaded and independently checked: its SHA256SUMS matches the embedded ELF's SHA-256, the ELF begins with the expected ELF64 header, and the build's source commit and SDK digest are recorded.
 - Supersedes the earlier source-only compile hash `2e15cb5b17380556899a4004c3814967ece732278127098aeddbdf056ae2f263` as the **newest experimental CI build**. Neither build is a stable release.
 - **No installation, on-device test, GitHub Pages deployment, or change to either published ELF** was performed. Structural offset checks **do not** establish correctness of firmware 14.00 addresses against the real PS5 kernel or ShellCore image.
+
+## Firmware 14.00 stage-1 RIK diagnostic artifact — 2026-12-22
+
+An exact-source staged RIK diagnostic was added at [`patches/rik_probe_fw1400.py`](patches/rik_probe_fw1400.py), with firmware-14.00-only CPU-index and RSP0 validation for later stages. The stage-1 workflow [`kstuff14-1400-rik-stage1-build.yml`](../.github/workflows/kstuff14-1400-rik-stage1-build.yml) pins `KSTUFF_FW1400_ONLY=1`, `KSTUFF_RIK_PROBE=1`, and `KSTUFF_RIK_STAGE_MAX=1`, and builds a separate diagnostics-only ELF **without publishing it to GitHub Pages**.
+
+[GitHub Actions build #51016804557](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51016804557) **passed** the patch-script self-tests, 131 host fault-injection cases, 78-offset/35-patch-site structural tests and PS5 SDK v0.50 compilation. [Separate CI artifact #17529387568](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51016804557/artifacts/17529387568) contains the diagnostic ELF, SHA256SUMS and BUILD_INFO.txt (7-day retention).
+
+- Name: `kstuff-14.00-rik-stage1-experimental.elf`
+- Size: **2,013,800 bytes**
+- SHA-256: **`bede377a7d4d1f0cf377d12e508d87ace54c0043458a620d2ed0e75db4e935cc`**
+- Independent local verification of the downloaded zip: `sha256sum -c SHA256SUMS` passed; ELF64 x86-64, position-independent, RIK_STAGE1 log markers present.
+- The build still reported linker relocation / DT_TEXTREL and missing `.note.GNU-stack` warnings; these are not cleared.
+- At stage 1, `r0gdb_setup()` **still accesses and writes kernel TSS/IDT and invokes the socket-backed allocator**. The main diagnostic does not execute later RIK INT9/ROP or `r0gdb_kmalloc()` calls, but a failure in bootstrap/setup can still cause a kernel panic, and restoration remains **best effort**.
+- **No physical PS5 test occurred**, no 14.00 retail kernel bytes were independently validated, and the two existing published ELF files remain unchanged.
+
+Interpret the stage-1 output using [`RIK-STAGE1-14.00-VALIDATION.md`](RIK-STAGE1-14.00-VALIDATION.md), not as an indication that a jailbreak or FPKG/FSELF support is operational.
