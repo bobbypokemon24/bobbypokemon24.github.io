@@ -49,7 +49,7 @@ jobs:
           grep -q 'r0gdb_setup_poisoned = 0' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
           grep -q 'size != sizeof(version)' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
           grep -q 'selected_fw != 0x1400' "$RUNNER_TEMP/kstuff-ng/src/core/core_main.c"
-          grep -q 'RIK_STAGE1 restore attempted' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
+          grep -q 'RIK_STAGE1 RESTORE_VERIFIED' "$RUNNER_TEMP/kstuff-ng/src/core/r0gdb.c"
           git -C "$RUNNER_TEMP/kstuff-ng" diff --stat
           echo 'PASS: 14.00 source patch validation; no ELF built or deployed'
       - name: Host C sanitizer fault injection for 14.00 setup and first mocked call
