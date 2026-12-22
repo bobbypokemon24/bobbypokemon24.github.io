@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <title>Kraken / Inkjet — PS5 14.00–14.10 Standalone</title>
+    <title>Kraken / Inkjet 1.1-alpha — PS5 14.00–14.10 Standalone</title>
     <style>
       html,
       body {
@@ -129,6 +129,12 @@
     <div id="inkjet">
       <div class="brand">INKJET</div>
       <div class="sub">Kraken Jailbreak Chain · PS5 14.00–14.10</div>
+      <section role="alert" aria-label="Experimental firmware warning" style="margin:12px 0;padding:13px 15px;border:2px solid #d99b4c;border-radius:9px;background:#322519;color:#ffe6bf;font:13px/1.5 system-ui,sans-serif">
+  <strong>WARNING — INKJET 1.1 ALPHA. BACK UP YOUR SAVES BEFORE USING.</strong>
+  Community testers report PS5 14.00 / 14.10 entering Safe Mode after shutdown or crashes, sometimes requiring a system reinstall that deletes all user data. The cause is unresolved. Avoid Rest Mode, unplugging or hard shutdown while HEN is active. No jailbreak or HEN run starts automatically on this site. The optional experimental kstuff-ng is NOT auto-loaded.
+  <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/issues/5" style="color:#9bdeff">Known data-loss issue</a>
+  · <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/releases/tag/v1.1.0" style="color:#9bdeff">Release notes</a>
+</section>
       <div id="status">Ready — press Jailbreak to start the probe.</div>
       <div id="actions">
         <button id="btn-jailbreak" type="button" autofocus>Jailbreak</button>
@@ -411,7 +417,8 @@
       //                     capHiSet=0x60000380, rootFinal=1; fchown wrote full u32
       //                     0x11223344/0x55667788 (wOk=1) and zeroed both (wzOk=1); cleanup8234.
       // probe757 (ACTIVE) — stock elfldr v0.28 outer: native 14.00 kernel offsets + v0.27/28 elfldr_spawn (breakat libkernel+15, eboot main_offset 63) + separate socksrv spawn for stable port 9021.
-      window.POC_SCRIPT = 'payload.probe757.js';
+      // Host may inject window.POC_SCRIPT before this script to select an experimental probe.
+      if (typeof window.POC_SCRIPT !== 'string' || !window.POC_SCRIPT) window.POC_SCRIPT = 'payload.probe757.js';
       // window.POC_ROUNDS = 23;
       // window.POC_SCRIPT = 'payload.probe582.js';
       // window.POC_ROUNDS = 8;
@@ -420,7 +427,9 @@
       window.APNG_PROBE = false;
       window.APNG_GROOM = false;
       window.INKJET_UI = true;
-      window.HEN_AUTOLOAD_URL = 'https://bobbypokemon24.github.io/kraken/bootstrapper.elf';
+window.AUTO_JAILBREAK = false;
+window.HEN_AUTO_LOAD = false;
+window.HEN_AUTOLOAD_URL = 'https://bobbypokemon24.github.io/kraken/bootstrapper.elf';
       (function () {
         const q = new URLSearchParams(window.location.search);
         if (typeof window.AUTO_JAILBREAK === 'undefined') {
