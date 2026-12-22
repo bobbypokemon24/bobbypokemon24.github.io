@@ -1,10 +1,14 @@
-name = "ps5-work-bridge"
+name = "bobbypokemon24-github-io"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
-# Set the KV namespace ID after creating a namespace in Cloudflare Workers KV.
-# This is NOT an authentication token, but don't write secrets in GitHub.
+# Cloudflare Workers Builds deploys this project under the name selected
+# in the Cloudflare dashboard: bobbypokemon24-github-io.
+#
+# Wrangler 4 supports automatic Workers KV provisioning when the namespace
+# binding has no ID. Cloudflare creates/binds the namespace at deploy.
+# This avoids a placeholder ID breaking the build or storing credentials.
+# Git-connected builds may not write the allocated namespace ID back to GitHub.
 [[kv_namespaces]]
 binding = "SNAPSHOTS"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
