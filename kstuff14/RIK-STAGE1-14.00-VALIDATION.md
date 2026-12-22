@@ -43,3 +43,11 @@ Only stage 1 is compiled in `.github/workflows/kstuff14-1400-rik-stage1-build.ym
 This diagnostic does not call the later RIK INT9/ROP sequence or the `r0gdb_kmalloc` function, but stage 1 **still runs early bootstrap code, a `kekcall` check, and the socket-backed `kmalloc` inside `r0gdb_setup`**. Do not confuse skipping the later kernel malloc with avoiding all privileged operations.
 
 The source and artifact have **not** been run on a real console. The existing published GitHub Pages ELF has not been changed.
+
+## Restored-state readback update (2026-12-22)
+
+The staged `rik_probe_fw1400.py` source patch now changes the Stage 1 restore helper to return a result and verifies the TSS IST pointer fields and all three modified IDT gates by reading them back and comparing against the saved originals. The Stage 1 path reports `RIK_STAGE1 RESTORE_VERIFIED` only after those comparisons pass. On any detected restoration failure it reports `RIK_STAGE1 RESTORE_FAILED`, latches `r0gdb_setup_poisoned`, and exits without allowing a second setup in that process. Earlier text saying only `restore attempted` is superseded for builds carrying this patch.
+
+[Source-validation run 51020669921](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51020669921) passed **133/133** host-side deterministic fault tests under AddressSanitizer/UndefinedBehaviorSanitizer (including simulated false-positive write completion and short restoration reads), plus the pinned 78-offset and 35-patch-site structural checks. This does not prove that readback guarantees integrity under interrupts, live CPU scheduling, or inconsistent kernel-memory primitives.
+
+**Artifact distinction:** The earlier Stage 1 ELF associated with run 51016804557 **does not include the new readback verification code**. Do not interpret its `restore attempted` text as `RESTORE_VERIFIED`. The revised Stage 1 artifact requires a separate passing cross-compile, hash, and provenance record. GitHub Pages has not been changed.
