@@ -125,6 +125,8 @@ jobs:
           PY
           python3 kraken/tools/apply_hen_safety.py
           node --check kraken/src/main.js
+          node --check kraken/tools/test_hen_safety.js
+          node kraken/tools/test_hen_safety.js
           # Reject accidental auto-retries and missing manual recovery UI.
           python3 - <<'PY'
           from pathlib import Path
@@ -136,6 +138,12 @@ jobs:
           assert "tries < 20" not in main
           assert 'btn-existing-jb' in html
           assert 'hen-direct-link' in html
+          assert 'hen-confirm-visible' in html
+          assert 'hen-confirm-missing' in html
+          assert '#status.warn' in html
+          assert 'function inkjetObserveHenVisible()' in main
+          assert 'function inkjetHenUnverified(' in main
+          assert 'inkjet.henUserConfirmed) return;' in main
           assert 'window.AUTO_JAILBREAK = false;' in html
           assert 'window.HEN_AUTO_LOAD = false;' in html
           assert "window.HEN_AUTOLOAD_URL = 'https://bobbypokemon24.github.io/kraken/bootstrapper.elf'" in html
