@@ -50,7 +50,7 @@ static uint64_t og_tss[R0GDB_CPU_COUNT][3], gadget_stacks[R0GDB_CPU_COUNT];
 static char r0gdb_original_tss[R0GDB_CPU_COUNT][0x68];
 static uint64_t kframe, uretframe, kstack, iret;
 
-static int simulated_mlock_failure, simulated_bind_failure, simulated_cpu, allocation_idx;
+static int simulated_mlock_failure, simulated_bind_failure, simulated_cpu, simulated_cpu_second, cpu_lookup_count, allocation_idx;
 static int fail_read_at, fail_write_at, fail_gadget_at, fail_restore_at;
 static int reads, writes, gadget_writes, rop_executions;
 static int write_failed_once, restore_failed_once;
@@ -134,7 +134,12 @@ static int bind_to_some_cpu(int skip) {
     (void)skip;
     return simulated_bind_failure ? -1 : 0;
 }
-static int find_current_tss_cpu(void) { return simulated_cpu; }
+static int find_current_tss_cpu(void) {
+    ++cpu_lookup_count;
+    if(cpu_lookup_count>=2 && simulated_cpu_second!=-1000)
+        return simulated_cpu_second;
+    return simulated_cpu;
+}
 static void klog_printf(const char* format, ...) { (void)format; }
 static int set_user_gsbase(uint64_t address) { (void)address; return 0; }
 static void run_in_kernel_rop(struct regs* regs, uint64_t chain) {
@@ -144,7 +149,7 @@ static void run_in_kernel_rop(struct regs* regs, uint64_t chain) {
 }
 static void reset(void) {
     init_run=0; r0gdb_setup_poisoned=0; simulated_mlock_failure=0;
-    simulated_bind_failure=0; simulated_cpu=0; allocation_idx=0;
+    simulated_bind_failure=0; simulated_cpu=0; simulated_cpu_second=-1000; cpu_lookup_count=0; allocation_idx=0;
     fail_read_at=-1; fail_write_at=-1; fail_gadget_at=-1; fail_restore_at=-1;
     reads=0; writes=0; gadget_writes=0; rop_executions=0;
     write_failed_once=0; restore_failed_once=0;
@@ -156,7 +161,7 @@ static void reset(void) {
     for(size_t i=0;i<sizeof(tss);i++) ((unsigned char*)tss)[i]=(unsigned char)((i*23+41)&255);
     for(size_t i=0;i<sizeof(idt);i++) ((unsigned char*)idt)[i]=(unsigned char)((i*17+7)&255);
     // The early-kfncall mocked ROP chain needs a plausible nonzero rsp0.
-    uint64_t rsp0=UINT64_C(0x80002000);
+    uint64_t rsp0=UINT64_C(0xffff800000004000);
     memcpy(tss[0]+4,&rsp0,sizeof(rsp0));
     memcpy(original_tss,tss,sizeof(tss));
     memcpy(original_idt,idt,sizeof(idt));
@@ -237,14 +242,42 @@ int main(void) {
     require(r0gdb_setup()!=0 && writes==before, "uncertain rollback cannot be retried");
     ++count;
 
+    // CPU lookup may change between TSS setup and ROP entry. The
+    // second lookup is intentionally invalid, without ever executing ROP.
+    reset();
+    simulated_cpu_second=16;
+    uint64_t params[6]={0};
+    require(rop_kfncall(0x1234,params)==0, "ROP rejects out-of-range second CPU lookup");
+    require(rop_executions==0 && cpu_lookup_count>=2,
+            "invalid CPU cannot reach the kernel-call ROP trampoline");
+    ++count;
+
     reset();
     simulated_mlock_failure=1;
-    uint64_t params[6]={0};
     require(rop_kfncall(0x1234,params)==0, "first kernel call blocked by failed preflight");
     require(rop_executions==0, "no kernel execution after preflight failure");
     simulated_mlock_failure=0;
     require(rop_kfncall(0x1234,params)==0xA55A, "first mocked kernel call reaches ROP stub after setup");
     require(rop_executions==1, "first mocked kernel call executed exactly once");
+    ++count;
+
+    // Invalid TSS RSP0 values must fail BEFORE choosing a ROP chain address.
+    const uint64_t bad_rsp0[] = {
+        0, 0x80002000ULL, 0x1000ULL, UINT64_C(0xffff800000000000),
+        UINT64_C(0xffff7fffffffffff)
+    };
+    for(size_t i=0;i<sizeof(bad_rsp0)/sizeof(bad_rsp0[0]);i++) {
+        reset();
+        memcpy(tss[0]+4,&bad_rsp0[i],sizeof(bad_rsp0[i]));
+        require(rop_kfncall(0x1234,params)==0, "ROP rejects invalid or underflowing kernel RSP0");
+        require(rop_executions==0, "invalid RSP0 prevented kernel-call trampoline");
+        ++count;
+    }
+
+    reset();
+    fail_read_at=20; // 16 TSS + 3 IDT preflight reads, then RSP0
+    require(rop_kfncall(0x1234,params)==0, "ROP rejects truncated TSS RSP0 copyout");
+    require(rop_executions==0, "truncated RSP0 blocks kernel-call trampoline");
     ++count;
 
     printf("PASS: %d deterministic 14.00 r0gdb setup / first-call fault-injection cases\n",count);
