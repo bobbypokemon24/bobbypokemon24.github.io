@@ -63,3 +63,15 @@ This is **source transformation validation only**. It is not a compilation of th
 2. Independently verify offsets, entry points, TSS/IDT layout and memory-map anchors against an authentic PS5 Slim retail 14.00 kernel image.
 3. Inject deterministic partial read/write failures in a separate host test harness to exercise the rollback branches. This does not replace console validation.
 4. Run carefully controlled and backed-up hardware testing to identify whether the *first* `r0gdb_kmalloc` failure occurs in the syscall/interrupt setup rather than the allocation itself.
+
+## Pinned 14.00-only ELF compile verification — 2026-12-22
+
+**Result:** GitHub Actions [run #51012571650](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51012571650) completed successfully. The workflow [kstuff14-1400-build-check.yml](../.github/workflows/kstuff14-1400-build-check.yml) checked out pinned upstream commit `8823d2308273b7bfbac85cbf9fc6e7c2935ded5a`, applied `diagnostic_hardening.py`, the integrated `r0gdb_tss_idt_fw1400.py` source patch, and `fw1400_only.py`. It used pinned PS5 Payload SDK `v0.50` (SHA-256 `2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2`) with explicit `-DKSTUFF_FW1400_ONLY=1` and compiled the complete kstuff ELF.
+
+- Compiled artifact: [GitHub Actions artifact 17528000303](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51012571650/artifacts/17528000303) (retained for 7 days).
+- ELF: `kstuff-14.00-experimental.elf`; size **2,062,952 bytes**; SHA-256 **`2e15cb5b17380556899a4004c3814967ece732278127098aeddbdf056ae2f263`**.
+- Additional checks: successful `readelf` ELF64/x86-64 validation; independent checksum validation of the downloaded CI artifact; compiled strings for firmware reject and rollback diagnostics found.
+- The workflow **does not deploy, auto-load, or update GitHub Pages**, and leaves the pre-existing `kstuff14/kstuff.elf` and `kstuff14/hardened/kstuff.elf` untouched.
+- **Not validated:** physical PS5 Slim 14.00 execution, first kfncall, FPKG/FSELF runtime behavior, source offset correctness, recovery after partial kernel writes, or safe shutdown. Build success is not a runtime guarantee.
+
+Toolchain output included linker warnings concerning relocation/textrel and an assembler object lacking `.note.GNU-stack`; these are not compiler errors, but should be investigated in a later binary-hardening review rather than described as cleared.
