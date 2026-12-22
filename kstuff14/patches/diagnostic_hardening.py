@@ -115,7 +115,10 @@ def self_test() -> None:
     changed = transform(fixture)
     for label, old, new in PATCHES:
         assert changed.count(new) == 1, label
-        assert changed.count(old) == 0, label
+        # The pointer-guard replacement intentionally embeds its original
+        # status_copyout anchor, so test the complete new sequence instead.
+        if label != "kernel thread-pointer guard":
+            assert changed.count(old) == 0, label
     try:
         transform(changed)
     except ValueError:
