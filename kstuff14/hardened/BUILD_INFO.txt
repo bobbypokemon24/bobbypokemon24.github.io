@@ -1,0 +1,15 @@
+Payload: kstuff-ng experimental no-TF firmware 14.00/14.10, locally hardened diagnostics
+Upstream: https://github.com/mja00/kstuff-ng/tree/feat/14.00-no-tf
+Exact source commit: 8823d2308273b7bfbac85cbf9fc6e7c2935ded5a
+PS5 Payload SDK tag: v0.50
+PS5 Payload SDK digest: 2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2
+Build target: PS5 x86-64 ELF, Ubuntu 24.04 GitHub Actions
+Patch source: kstuff14/patches/diagnostic_hardening.py (verified Git blob + 3 guarded diagnostics changes)
+Changes: status reporter kernel-thread-pointer range check; bounded log writes; detection of failed writes/fsync
+Functional scope: no changes to kernel patch handlers, FPKG/FSELF emulation, firmware offsets or payload startup
+Build flags: KSTUFF_KELF_NO_TF=1 KSTUFF_FPKG_P2=1 KSTUFF_FSELF_P3=1 KSTUFF_FSELF_P3_NOXO=1 FPKG_FW_14_PLUS=1
+Payload size: 2062952 bytes
+Payload SHA-256: 8ac1c77daf513e74a1795d2d393de5dda1c4399e6a3d21552be96049fc6c086f
+Warning: Experimental, kernel panic and potential user data loss are possible
+Runtime status: NOT tested on physical PS5 by this workflow
+Execution policy: MANUAL ONLY, never loaded automatically or with HEN
