@@ -33,3 +33,33 @@ Inspected pinned `src/core/r0gdb.c` (Git blob `f80571eaa7c048a1e1ae66ce24d3731ff
 **This does not fix a confirmed hardware crash**, nor certify any firmware offsets. Existing `fw1400_only.py` provides a later redundant check in `core_main.c`. Neither new source patch is present in the published ELF. No compilation or physical-console validation has occurred in this follow-up.
 
 The `r0gdb_setup()` path also uses `mlock()`, allocates per-CPU gadget stacks, reads and writes TSS descriptors, and installs IDT gates. Its unchecked/partial I/O paths merit further inspection before any experimental hardware build, especially cleanup of partially installed gates and failure paths. Do not alter those paths without a reproducible build and rollback-aware testing.
+
+## TSS/IDT setup audit and source patch — 2026-12-22
+
+Source inspected: `mja00/kstuff-ng` commit `8823d2308273b7bfbac85cbf9fc6e7c2935ded5a`, `src/core/r0gdb.c`, Git blob `f80571eaa7c048a1e1ae66ce24d3731fff8789cb`.
+
+### Confirmed source risks
+
+- `r0gdb_setup()` ignored the return value of `mlock()` and each TSS/IDT `copyout()`/`copyin()`. Partial TSS reads could be consumed as uninitialized bytes, and partial TSS/IDT writes could leave modified kernel structures without a complete snapshot or rollback.
+- `initialize_gadget_stack()` ignored `kwrite20()` return values; a failed gadget-frame initialization could be followed by installing TSS references to a nonfunctional stack.
+- Original `r0gdb_restore_gates()` did not check the outcomes of its restoration reads/writes.
+- The underlying kernel primitive `copyout()` uses a forged pipe and its error paths can trap or leave inconsistent state. No software-only restoration scheme can guarantee recovery from a kernel panic, unexpected CPU scheduling, or a partially functioning kernel-write primitive.
+
+### Implemented experimental source patch
+
+[`patches/r0gdb_tss_idt_fw1400.py`](patches/r0gdb_tss_idt_fw1400.py) applies an integrated set of **14.00-only** changes to the pinned pristine `src/core/r0gdb.c`: firmware check and checked sysctl query, checked gadget-stack writes, TSS and IDT snapshots before modification, explicit transfer-length checking, attempted rollback of modified TSS/IDT data on error, and an in-process latch that disables a second setup attempt following an uncertain partial failure. It also checks `mlock()` and active CPU range before writes. The patch requires building with `-DKSTUFF_FW1400_ONLY=1` and intentionally fails compilation if that flag is not supplied.
+
+[`patches/fw1400_only.py`](patches/fw1400_only.py) applies the additional 14.00-only check in pristine `src/core/core_main.c`. The integrated TSS/IDT patch **already includes** the independent `r0gdb_fw1400.py` firmware-query change: do **not** run both scripts on the same copy of `r0gdb.c`. All scripts check original Git blob hashes and refuse unknown source revisions.
+
+### Source-validation evidence
+
+[GitHub Actions run 51012200693](https://github.com/bobbypokemon24/bobbypokemon24.github.io/actions/runs/51012200693) completed successfully: Python parsing and self-tests, checkout of pinned upstream commit, application of the three complementary source patches, and `git diff --check`.
+
+This is **source transformation validation only**. It is not a compilation of the modified kstuff ELF, not execution on PS5 hardware, and not a safety guarantee. No binary has been published with these modifications. Do not substitute the previous `hardened/kstuff.elf` for a newly validated build; the existing ELF is unchanged.
+
+### Remaining highest-risk validation
+
+1. Use the pinned PS5 SDK to compile the integrated 14.00-only source with the explicit `KSTUFF_FW1400_ONLY` define, saving build logs and compiler version.
+2. Independently verify offsets, entry points, TSS/IDT layout and memory-map anchors against an authentic PS5 Slim retail 14.00 kernel image.
+3. Inject deterministic partial read/write failures in a separate host test harness to exercise the rollback branches. This does not replace console validation.
+4. Run carefully controlled and backed-up hardware testing to identify whether the *first* `r0gdb_kmalloc` failure occurs in the syscall/interrupt setup rather than the allocation itself.
