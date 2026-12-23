@@ -7,6 +7,7 @@ No root or third-party packages required. Does NOT perform the jailbreak.
 import argparse
 import hashlib
 import http.server
+import ipaddress
 import json
 import lzma
 import os
@@ -126,6 +127,8 @@ def worker():
         if is_attempted_on_disk():
             log("blocked", "Previous attempt recorded. Restart PS5 fully and relaunch bridge with --fresh-boot.")
             return
+        # The bridge cannot tell whether kstuff was loaded from a different
+        # browser, phone or host. Ask the operator to start on a clean boot.
         persist_attempt()
         with lock:
             state["attempted"] = True
@@ -196,8 +199,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.permitted():
             return self.write(403, "Only the configured PS5 is allowed.")
-        if self.headers.get("Origin") not in (None, "http://%s:%s" % (self.headers.get("Host", "").split(":")[0], self.server.server_port)):
-            return self.write(403, "Wrong origin")
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin")
+        # Require a same-origin browser request. Some PS5 User's Guide builds
+        # omit Origin on same-origin POSTs, in which case Fetch Metadata or a
+        # same-origin Referer must be present. Never accept cross-site POSTs.
+        expected = "http://" + host
+        referer = self.headers.get("Referer", "")
+        fetch_site = self.headers.get("Sec-Fetch-Site", "")
+        if origin:
+            if origin != expected:
+                return self.write(403, "Wrong origin")
+        elif fetch_site not in ("same-origin", "none") and not referer.startswith(expected + "/"):
+            return self.write(403, "Browser origin could not be verified")
         path = urlparse(self.path).path
         if path == "/api/heartbeat":
             with lock:
@@ -223,6 +237,10 @@ def main():
     p.add_argument("--fresh-boot", action="store_true", help="Clear the prior attempt marker ONLY after full PS5 restart")
     args = p.parse_args()
     PS5_IP = args.ps5
+    # Limit the LAN HTTP control server to an actual unicast address.
+    ip=ipaddress.ip_address(PS5_IP)
+    if ip.version != 4 or ip.is_multicast or ip.is_unspecified or ip.is_loopback:
+        p.error("--ps5 must be a reachable IPv4 console address on your LAN")
     if args.fresh_boot:
         STATE_FILE.unlink(missing_ok=True)
     if is_attempted_on_disk():
