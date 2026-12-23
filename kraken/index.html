@@ -133,20 +133,15 @@
       <div id="actions">
         <button id="btn-jailbreak" type="button" autofocus>Jailbreak</button>
         <button id="btn-hen" type="button" hidden disabled>Load HEN</button>
-        <button id="btn-existing-jb" type="button">Already have ★Debug Settings? (HEN options)</button>
+        <button id="btn-existing-jb" type="button">Already have ★Debug Settings (HEN only)</button>
       </div>
       <div id="existing-jb-help" hidden role="status" aria-live="polite"
         style="margin-top:12px;border:1px solid #8b7748;border-radius:6px;padding:12px;color:#ffe6b5;font:13px/1.5 system-ui,sans-serif">
-        <strong>Existing jailbreak / HEN controls</strong>
-        <p style="margin:8px 0"><strong>To load HEN without rerunning the jailbreak:</strong> use the free iPhone iSH companion sender. It connects to the PS5 over raw TCP 9021, as required by upstream Kraken. <a href="iphone-hen.html" style="color:#7ee0ff">Open iPhone HEN-only setup</a>.</p>
-        <div id="existing-jb-message">Kraken's ELF loader uses raw TCP on 9021; a static website cannot send an ELF through it. ★Debug Settings by itself does not mean HEN is running.</div>
-        <p style="margin:8px 0">If AniketosHEN is already running, enter your PS5's local IP address to open its web controls (port 5055). You can find the IP under PS5 Settings → Network → Connection Status.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input id="existing-ps5-ip" type="text" inputmode="decimal" maxlength="15" placeholder="192.168.1.123"
-            aria-label="PS5 local IPv4 address" style="padding:8px;border:1px solid #65788b;border-radius:5px;background:#141d24;color:white;font:14px monospace;max-width:180px" />
-          <button id="existing-jb-recheck" type="button" style="padding:8px 12px">Open HEN web controls</button>
-        </div>
-        <p style="margin:8px 0 0">If HEN is not running, use a compatible LAN payload sender / upstream Kraken <code>host.py</code> to send the kstuff and HEN ELF files over TCP 9021. This page cannot replace that sender.</p>
+        <strong>Already jailbroken — HEN-only</strong>
+        <p style="margin:8px 0">This PS5-only option uses Kraken probe757's HTTP URL-fetch mode at <code>127.0.0.1:9021</code> to request the existing HEN bootstrapper, without rerunning the exploit. The launcher must already be active from the current boot; ★Debug Settings alone does not guarantee that.</p>
+        <p style="margin:8px 0">This is experimental. It will navigate away from the page to the local loader. If your existing loader does not support HTTP URL-fetch, the browser may show a connection error. Do not repeatedly trigger HEN if it may already be running.</p>
+        <button id="existing-jb-recheck" type="button" style="padding:10px 14px;border:1px solid #4d8a57;border-radius:6px;background:#1c3a24;color:#d8ffd9;font-weight:bold">Send HEN via local loader</button>
+        <p style="margin:8px 0 0">No phone or computer is needed for this attempt. A compatible localhost URL-fetch loader is required. Loading HEN is not guaranteed.</p>
       </div>
       <div id="payloads" hidden></div>
     </div>
