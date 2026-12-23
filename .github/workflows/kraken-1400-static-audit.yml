@@ -25,7 +25,7 @@ jobs:
           html=Path('kraken/index.html').read_text()
           main=Path('kraken/src/main.js').read_text()
           assert html.count('id="btn-existing-jb"') == 1
-          assert html.count('id="existing-jb-message"') == 1
+          assert html.count('id="existing-jb-help"') == 1
           assert html.count('id="existing-jb-recheck"') == 1
           assert 'function inkjetCheckExistingJailbreak()' in main
           assert 'function inkjetOpenExistingHenWebUi()' in main
