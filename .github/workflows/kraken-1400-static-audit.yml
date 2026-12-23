@@ -29,9 +29,9 @@ jobs:
           assert html.count('id="existing-jb-recheck"') == 1
           assert 'function inkjetCheckExistingJailbreak()' in main
           assert 'function inkjetOpenExistingHenWebUi()' in main
-          assert "const target = 'http://' + ip + ':5055/';" in main
+          assert "const target = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(source);" in main
           assert "if (tries < 20)" not in main
-          assert "window.location.href = target;" in main
+          assert "window.location.assign(target);" in main
           assert 'function inkjetStartJailbreak()' in main
-          print('PASS: existing HEN Web UI flow uses port 5055; normal jailbreak code remains')
+          print('PASS: PS5-only HEN direct-navigation flow present; normal jailbreak code remains')
           PY
