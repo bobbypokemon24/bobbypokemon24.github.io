@@ -43,6 +43,14 @@ jobs:
           assert "function inkjetLocalPayloadStage(kind)" in main
           assert "encodeURIComponent(source)" in main
           assert "window.location.assign(target);" in main
+          assert 'id="existing-jb-clear"' in html
+          assert 'id="existing-jb-stage-status"' in html
+          assert "const INKJET_STAGE_KEY" in main
+          assert "function inkjetResetStageLock()" in main
+          assert "inkjetRememberStageLock(name)" in main
+          assert "previousStage === 'kstuff P3' && kind === 'hen'" in main
+          assert "if (previousStage && !(previousStage === 'kstuff P3' && kind === 'hen'))" in main
+          assert "result UNKNOWN" in main
           assert 'function inkjetStartJailbreak()' in main
           print('PASS: host verification, explicit localhost stages, and jailbreak code present')
           PY
