@@ -398,7 +398,7 @@ function inkjetLoadHenUrl(url) {
         const txt = String(xhr.responseText || '');
         const done = txt.indexOf('boot step: done') >= 0;
         report(`tries=${tries}|status=timeout|len=${txt.length}|done=${done ? 1 : 0}`);
-        inkjetHenFailed('Load HEN timed out. Press Load HEN to retry.');
+        inkjetHenFailed('HEN response timed out. Startup is UNKNOWN; do not retry in the same boot.');
       };
       xhr.send();
     } catch (error) {
@@ -445,7 +445,7 @@ function inkjetPollHenHost() {
           inkjetSetStatus('Starting HEN bootstrapper… please wait.', 'busy');
         }
         if (Date.now() - started > 180000) {
-          inkjetHenFailed('HEN boot status timed out. Press Load HEN to retry.');
+          inkjetHenFailed('HEN boot status timed out. Startup is UNKNOWN; check Settings before any new attempt.');
           return;
         }
         inkjet.henPollTimer = setTimeout(poll, 1000);
@@ -645,7 +645,8 @@ function inkjetCheckExistingJailbreak() {
   const panel = document.getElementById('existing-jb-help');
   if (!panel) return;
   panel.hidden = false;
-  inkjetSetStatus('Existing jailbreak option: select Send HEN via local loader to use Kraken probe757 URL-fetch mode.', '');
+  inkjetUpdateStageStatus();
+  inkjetSetStatus('Already jailbroken: choose host-assisted HEN or one experimental local stage.', '');
 }
 
 function inkjetOpenExistingHenWebUi() {
@@ -718,29 +719,60 @@ function inkjetOpenExistingHenWebUi() {
   }
 }
 
-// A standalone static GitHub Pages document cannot speak raw TCP, but probe757
-// may expose a native HTTP URL-fetch endpoint. This is an explicit, ONE-STAGE
-// navigation, never an automatic chained HEN operation.
+// Static GitHub Pages cannot speak raw TCP. Kraken probe757 may provide a
+// localhost URL-fetch endpoint, but navigating there cannot confirm success.
+// This is a tab-scoped accidental-double-injection guard, not console state.
+const INKJET_STAGE_KEY = 'kraken-p757-stage-attempt-v2';
+let inkjetStageFallback = null;
+function inkjetReadStageLock() {
+  if (inkjetStageFallback) return inkjetStageFallback;
+  try { return window.sessionStorage.getItem(INKJET_STAGE_KEY); }
+  catch (ignore_storage) { return null; }
+}
+function inkjetRememberStageLock(stage) {
+  inkjetStageFallback = stage;
+  try { window.sessionStorage.setItem(INKJET_STAGE_KEY, stage); }
+  catch (ignore_storage) {}
+}
+function inkjetUpdateStageStatus() {
+  const element = document.getElementById('existing-jb-stage-status');
+  const stage = inkjetReadStageLock();
+  if (element) element.textContent = stage
+    ? 'Stage status: ' + stage + ' was requested in this tab; result UNKNOWN. Do not repeat it in this boot.'
+    : 'Stage status: no attempt recorded in this browser tab.';
+}
+function inkjetResetStageLock() {
+  if (!window.confirm('Only reset after a full PS5 restart. This does not undo a payload injection. Was the PS5 fully restarted?')) return;
+  inkjetStageFallback = null;
+  try { window.sessionStorage.removeItem(INKJET_STAGE_KEY); }
+  catch (ignore_storage) {}
+  inkjetUpdateStageStatus();
+  inkjetSetStatus('Browser attempt lock cleared. This does not verify PS5 state.', '');
+}
 function inkjetLocalPayloadStage(kind) {
   if (inkjet.running || inkjet.henBusy || inkjet.shelluiBusy) return;
+  if (kind !== 'kstuff' && kind !== 'hen') return;
+  if (inkjetReadStageLock()) {
+    inkjetSetStatus('A payload handoff is already recorded in this tab. Do not retry in an uncertain session.', 'err');
+    inkjetUpdateStageStatus();
+    return;
+  }
   const sources = {
     kstuff: 'https://raw.githubusercontent.com/MotoSquid/PS5-Kraken-Jailbreak/c61f6c5daa5bfc9ac80698b41afa15e2d5977fde/artifacts/kstuff/kstuff-ng-14.00-notf-fpkgp2-p3.elf',
     hen: new URL('bootstrapper.elf', window.location.href).href
   };
   const source = sources[kind];
   if (!source || !source.startsWith('https://')) {
-    inkjetSetStatus('Payload URL is unavailable; nothing sent.', 'err');
+    inkjetSetStatus('Payload source unavailable. Nothing sent.', 'err');
     return;
   }
   const name = kind === 'kstuff' ? 'kstuff P3' : 'AniketosHEN';
-  const prompt = 'PS5 firmware 14.00 experimental ' + name +
-    ' via localhost URL-fetch. Only use on a fresh, already-jailbroken session ' +
-    'with the appropriate prerequisites. Do NOT repeat an uncertain injection. ' +
-    'This can crash the PS5 or cause data loss. Proceed?';
-  if (!window.confirm(prompt)) return;
+  if (!window.confirm('Experimental PS5 14.00 ' + name + '. Requires a compatible local URL-fetch loader and correct prerequisites. Only run on a fresh session; a repeat injection can crash the console or cause data loss. Continue?')) return;
+  // Mark *before* navigation: failure to render a page is not proof of failure.
+  inkjetRememberStageLock(name);
+  inkjetUpdateStageStatus();
   const target = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(source);
-  inkjetSetStatus('Navigating to localhost loader for ' + name +
-    '. No success can be confirmed by this webpage.', 'busy');
+  inkjetSetStatus('Handoff requested for ' + name + '; startup is unverified.', 'busy');
   window.location.assign(target);
 }
 
@@ -762,6 +794,9 @@ function inkjetInit() {
   const henStage = document.getElementById('existing-jb-hen');
   if (kstuffStage) kstuffStage.addEventListener('click', function () { inkjetLocalPayloadStage('kstuff'); });
   if (henStage) henStage.addEventListener('click', function () { inkjetLocalPayloadStage('hen'); });
+  const resetStages = document.getElementById('existing-jb-clear');
+  if (resetStages) resetStages.addEventListener('click', inkjetResetStageLock);
+  inkjetUpdateStageStatus();
   if (inkjet.jailbreakBtn) inkjet.jailbreakBtn.addEventListener('click', inkjetStartJailbreak);
   if (inkjet.henBtn) inkjet.henBtn.addEventListener('click', inkjetLoadHen);
   inkjetRefreshState().then(() => {
