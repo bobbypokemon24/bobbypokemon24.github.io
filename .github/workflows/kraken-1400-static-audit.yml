@@ -18,6 +18,26 @@ jobs:
         run: |
           set -euo pipefail
           find kraken/src -name '*.js' -type f -print0 | xargs -0 -n1 node --check
+      - name: Validate Termux bridge
+        run: |
+          python3 -m py_compile kraken/kraken-bridge.py
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          source=Path('kraken/kraken-bridge.py').read_text()
+          tree=ast.parse(source)
+          vals={n.targets[0].id:n.value.value for n in tree.body if isinstance(n,ast.Assign) and len(n.targets)==1 and isinstance(n.targets[0],ast.Name) and isinstance(n.value,ast.Constant)}
+          assert (vals['P3_SIZE'],vals['HEN_ARCHIVE_SIZE'],vals['HEN_ELF_SIZE'])==(2073600,7706731,43385608)
+          for key in ('P3_SHA','HEN_ELF_SHA','HEN_ARCHIVE_SHA'):
+              assert len(vals[key])==64 and all(c in '0123456789abcdef' for c in vals[key])
+          assert 'send_elf(p3, "kstuff", 12)' in source
+          assert 'send_elf(elf, "AniketosHEN", 12)' in source
+          assert 'persist_attempt()' in source
+          assert 'waiting_home' in source
+          html=Path('kraken/index.html').read_text()
+          assert 'id="bridge-setup"' in html
+          print('PASS: bridge syntax, payload integrity, sequencing, restart protection, UI')
+          PY
       - name: Validate HEN-only host verification
         run: |
           python3 - <<'PY'
