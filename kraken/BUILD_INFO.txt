@@ -17,3 +17,10 @@ Runtime tests on user PS5: NOT PERFORMED
 - Compared upstream main c61f6c5daa5bfc9ac80698b41afa15e2d5977fde: 19 upstream commits since pinned snapshot; most include host tooling, docs and HEN binary changes, not all suitable for static GitHub Pages.
 - Retained existing 14.00 probe757, existing bootstrapper binary and manually triggered Jailbreak / Load HEN behavior; no automatic execution added.
 - No physical PS5 runtime verification; 14.10 change is upstream-sourced, not tested locally.
+
+2026-12-23 upstream web-runtime integration:
+- Ported upstream document/en/ps5/src/main.js from commit c61f6c5daa5bfc9ac80698b41afa15e2d5977fde into static kraken/src/main.js, preserving local single-attempt HEN transfer and user-confirmation safeguards.
+- Added upstream ShellUI reset implementation and state-handling logic. Host-only endpoints are not implemented by GitHub Pages; ShellUI reset functionality requires a compatible host backend, and is not claimed operational on static hosting.
+- Other common firmware, WebKit, native, POC and loader JS blobs already matched upstream main by Git blob SHA; 14.10 calibration fixed in preceding commit.
+- NOT a complete binary sync: upstream newer compressed HEN payload differs from retained 46,504,920-byte bootstrapper; binary transfer and PS5 runtime testing unavailable here.
+- No real PS5 test performed; static runtime still needs browser/device qualification. Do not claim exact latest release parity.
