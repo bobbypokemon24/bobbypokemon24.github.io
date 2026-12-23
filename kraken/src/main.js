@@ -635,21 +635,33 @@ async function inkjetStartJailbreak() {
 // This needs Kraken's /inkjet/status host endpoint; GitHub Pages does not provide it.
 // Static GitHub Pages HEN-only route: an explicit user click sends one
 // request to the on-console ELF loader; no jailbreak exploit is executed.
+// Static GitHub Pages cannot transmit an ELF to a raw TCP port 9021.
+// Instead, an already-running AniketosHEN can expose Web UI on TCP 5055.
 function inkjetCheckExistingJailbreak() {
   const panel = document.getElementById('existing-jb-help');
-  const message = document.getElementById('existing-jb-message');
-  if (!panel || !message || inkjet.running || inkjet.henBusy || inkjet.shelluiBusy) return;
+  if (!panel) return;
   panel.hidden = false;
-  // Debug Settings alone is not proof that the ELF loader is listening.
-  // This does NOT mark the console jailbroken or fake an HEN-ready verdict.
-  const url = new URL('bootstrapper.elf', window.location.href).href;
-  if (url.indexOf('https://') !== 0) {
-    message.textContent = 'A secure HTTPS HEN bootstrapper URL is required.';
-    inkjetSetStatus('HEN-only unavailable: HTTPS bootstrapper URL required.', 'err');
+  inkjetSetStatus('For an existing HEN session, enter the PS5 IP to open HEN web controls. No payload is sent.', '');
+}
+
+function inkjetOpenExistingHenWebUi() {
+  const input = document.getElementById('existing-ps5-ip');
+  const message = document.getElementById('existing-jb-message');
+  if (!input || !message) return;
+  const ip = input.value.trim();
+  const parts = ip.split('.');
+  const valid = parts.length === 4 && parts.every(function(part) {
+    return /^[0-9]{1,3}$/.test(part) && Number(part) <= 255;
+  }) && Number(parts[0]) > 0 && Number(parts[0]) < 224 && Number(parts[0]) !== 127;
+  if (!valid) {
+    message.textContent = 'Enter the PS5 IPv4 address from Settings → Network → Connection Status (for example 192.168.1.123).';
+    inkjetSetStatus('Enter a valid PS5 IPv4 address.', 'err');
     return;
   }
-  message.textContent = 'Sending HEN once to the existing ELF loader at 127.0.0.1:9021. This does not run the jailbreak again.';
-  inkjetLoadHenUrl(url);
+  const target = 'http://' + ip + ':5055/';
+  message.textContent = 'Opening ' + target + '. This works only while AniketosHEN is running and the PS5 is reachable on your network.';
+  inkjetSetStatus('Opening the HEN web interface; no exploit or ELF was sent.', 'busy');
+  window.location.href = target;
 }
 
 function inkjetInit() {
@@ -665,7 +677,7 @@ function inkjetInit() {
   const existingBtn = document.getElementById('btn-existing-jb');
   const existingRecheck = document.getElementById('existing-jb-recheck');
   if (existingBtn) existingBtn.addEventListener('click', inkjetCheckExistingJailbreak);
-  if (existingRecheck) existingRecheck.addEventListener('click', inkjetCheckExistingJailbreak);
+  if (existingRecheck) existingRecheck.addEventListener('click', inkjetOpenExistingHenWebUi);
   if (inkjet.jailbreakBtn) inkjet.jailbreakBtn.addEventListener('click', inkjetStartJailbreak);
   if (inkjet.henBtn) inkjet.henBtn.addEventListener('click', inkjetLoadHen);
   inkjetRefreshState().then(() => {
