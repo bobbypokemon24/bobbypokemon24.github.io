@@ -1,0 +1,7 @@
+Kraken upstream source: MotoSquid/PS5-Kraken-Jailbreak
+Upstream commit: c61f6c5daa5bfc9ac80698b41afa15e2d5977fde
+Upstream HEN: AniketosHEN 2.1 port for PS5 14.00
+ELF bytes: 43385608
+ELF SHA256: 9649e776996b52f683e9529be6c2aadd2813a4659d31de5ad98b6b33867604ea
+ELF SHA1: 69f77b5a34a3fcfa4a99031ac3c578a04b923762
+Hardware validation on owner PS5: NOT PERFORMED
