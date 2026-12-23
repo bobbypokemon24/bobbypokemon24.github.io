@@ -635,6 +635,58 @@ async function inkjetStartJailbreak() {
   }
 }
 
+// Existing-jailbreak HEN-only path: never infer a live loader from ★Debug Settings.
+// This needs Kraken's /inkjet/status host endpoint; GitHub Pages does not provide it.
+function inkjetCheckExistingJailbreak() {
+  const panel = document.getElementById('existing-jb-help');
+  const message = document.getElementById('existing-jb-message');
+  const recheck = document.getElementById('existing-jb-recheck');
+  if (!panel || !message || inkjet.running || inkjet.henBusy) return;
+  panel.hidden = false;
+  message.textContent = 'Checking for a live jailbreak / ELF loader on this host…';
+  if (recheck) recheck.disabled = true;
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', '/inkjet/status?t=' + Date.now(), true);
+    xhr.timeout = 4500;
+    function unavailable() {
+      if (recheck) recheck.disabled = false;
+      message.textContent = 'Cannot verify an active Kraken host. If you opened this from GitHub Pages, the Python host is not available here. Run the original Kraken host and open its User’s Guide page to use HEN-only loading.';
+      inkjetSetStatus('HEN-only unavailable: no verified Kraken host / ELF loader.', 'err');
+    }
+    xhr.onload = function () {
+      if (xhr.status < 200 || xhr.status >= 300) { unavailable(); return; }
+      let state = null;
+      try { state = JSON.parse(xhr.responseText || '{}'); } catch (ignore) {}
+      if (!state || typeof state.jailbroken !== 'boolean') { unavailable(); return; }
+      if (recheck) recheck.disabled = false;
+      const hen = state.hen_status || {};
+      if (!state.jailbroken && hen.state !== 'live' && hen.state !== 'done') {
+        message.textContent = 'Kraken host is reachable, but it does not report an active jailbreak. No HEN request was sent.';
+        inkjetSetStatus('HEN-only blocked: host has not verified the jailbreak.', 'err');
+        return;
+      }
+      inkjetApplyHostState(state);
+      if (state.shellui || state.hen_running || hen.state === 'live' || hen.state === 'done') {
+        message.textContent = 'Host reports HEN already active. Go to Home to confirm Toolbox before attempting a reload.';
+      } else {
+        message.textContent = 'Host confirms an active jailbreak. Load HEN is now available; no exploit rerun was needed.';
+      }
+      if (inkjet.henBtn) {
+        inkjet.henBtn.hidden = false;
+        inkjet.henBtn.disabled = false;
+      }
+    };
+    xhr.onerror = unavailable;
+    xhr.ontimeout = unavailable;
+    xhr.send();
+  } catch (e) {
+    if (recheck) recheck.disabled = false;
+    message.textContent = 'Could not query host: ' + String((e && e.message) || e);
+    inkjetSetStatus('HEN-only host check failed.', 'err');
+  }
+}
+
 function inkjetInit() {
   window.addEventListener('pagehide', function () { inkjetReport('GUIDE_CLOSED', 'pagehide'); });
   window.addEventListener('beforeunload', function () { inkjetReport('GUIDE_CLOSED', 'beforeunload'); });
@@ -645,6 +697,10 @@ function inkjetInit() {
   inkjet.jailbreakBtn = document.getElementById('btn-jailbreak');
   inkjet.henBtn = document.getElementById('btn-hen');
   inkjet.payloads = document.getElementById('payloads');
+  const existingBtn = document.getElementById('btn-existing-jb');
+  const existingRecheck = document.getElementById('existing-jb-recheck');
+  if (existingBtn) existingBtn.addEventListener('click', inkjetCheckExistingJailbreak);
+  if (existingRecheck) existingRecheck.addEventListener('click', inkjetCheckExistingJailbreak);
   if (inkjet.jailbreakBtn) inkjet.jailbreakBtn.addEventListener('click', inkjetStartJailbreak);
   if (inkjet.henBtn) inkjet.henBtn.addEventListener('click', inkjetLoadHen);
   inkjetRefreshState().then(() => {
