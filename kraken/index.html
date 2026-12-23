@@ -148,6 +148,9 @@
           <button id="existing-jb-kstuff" type="button" style="padding:10px 14px;border:1px solid #8b7748;border-radius:6px;background:#443822;color:#ffe6b5;font-weight:bold;margin:4px">1 · Load kstuff P3</button>
           <button id="existing-jb-hen" type="button" style="padding:10px 14px;border:1px solid #4d8a57;border-radius:6px;background:#1c3a24;color:#d8ffd9;font-weight:bold;margin:4px">2 · Load AniketosHEN</button>
           <p style="margin:8px 0">Only press step 2 after kstuff reports successful initialization; skip step 1 if kstuff is already active. Browser navigation cannot prove success or safely automate both stages.</p>
+          <p id="existing-jb-stage-status" style="margin:8px 0;color:#f2d7a5" role="status" aria-live="polite">Stage status: no attempt recorded in this browser tab.</p>
+          <button id="existing-jb-clear" type="button" style="padding:8px 12px;border:1px solid #626b73;border-radius:6px;background:#252a32;color:#e2e7eb;font-weight:bold;margin:4px">Reset stage lock after NEW BOOT</button>
+          <p style="margin:8px 0">The stage lock prevents duplicate submissions from this browser tab. It cannot detect a different loader, a console reboot, or an existing HEN. Only reset after a full PS5 restart.</p>
         </div>
         <p style="margin:8px 0 0"><a href="hen-loader.html" style="color:#7ee0ff">Alternative: HEN-only Termux instructions</a></p>
       </div>
