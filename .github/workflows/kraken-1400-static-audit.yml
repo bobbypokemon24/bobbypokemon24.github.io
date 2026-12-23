@@ -28,10 +28,10 @@ jobs:
           assert html.count('id="existing-jb-message"') == 1
           assert html.count('id="existing-jb-recheck"') == 1
           assert 'function inkjetCheckExistingJailbreak()' in main
-          assert "new URL('bootstrapper.elf', window.location.href)" in main
-          assert "inkjetLoadHenUrl(url);" in main
+          assert 'function inkjetOpenExistingHenWebUi()' in main
+          assert "const target = 'http://' + ip + ':5055/';" in main
           assert "if (tries < 20)" not in main
-          assert 'if (!inkjet.jailbroken || inkjet.henBusy || inkjet.shelluiBusy) return;' in main
+          assert "window.location.href = target;" in main
           assert 'function inkjetStartJailbreak()' in main
-          print('PASS: HEN-only directly targets local ELF loader without repeated retry; original jailbreak path remains')
+          print('PASS: existing HEN Web UI flow uses port 5055; normal jailbreak code remains')
           PY
