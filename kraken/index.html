@@ -109,6 +109,31 @@
         margin-top: 10px;
       }
 
+      /* PS5 User's Guide-friendly: two large stage buttons; diagnostics folded away. */
+      #btn-existing-jb { border-color: #377a88; }
+      #existing-jb-help { margin-top: 12px; padding: 14px; border: 1px solid #36505c; border-radius: 10px; background: #171e23; font: 14px/1.45 system-ui,sans-serif; }
+      .setup-intro { display: flex; flex-direction: column; gap: 3px; margin-bottom: 12px; color: #e8f4f6; }
+      .setup-intro strong { font-size: 17px; }
+      .setup-intro span, .setup-note { color: #b4c4cb; }
+      .setup-steps { display: flex; gap: 10px; flex-wrap: wrap; }
+      .setup-step { display: flex; align-items: center; text-align: left; flex: 1 1 210px; gap: 12px; min-height: 74px; padding: 12px 14px; border: 1px solid #4c8368; border-radius: 9px; background: #203c30; color: #e2ffe7; cursor: pointer; font: inherit; }
+      .setup-step:hover:not(:disabled), .setup-step:focus { background: #2c5141; outline: 2px solid #80ecc0; outline-offset: 1px; }
+      .setup-step:disabled { opacity: .55; cursor: default; }
+      .setup-step strong, .setup-step small { display: block; }
+      .setup-step strong { font-size: 15px; }
+      .setup-step small { margin-top: 3px; font-size: 12px; color: #c5d9cf; }
+      .step-number { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border: 1px solid #7bba94; border-radius: 50%; font-size: 17px; font-weight: bold; }
+      .setup-status { margin: 12px 0 8px; padding: 9px 11px; background: #222b31; border-radius: 6px; color: #d6ecf5; }
+      .setup-note { font-size: 12px; margin: 8px 0 10px; }
+      #existing-jb-advanced { border-top: 1px solid #40545f; padding-top: 10px; }
+      #existing-jb-advanced summary { cursor: pointer; color: #92dfff; padding: 7px 0; }
+      .advanced-content { padding: 4px 2px; color: #c5d5d9; }
+      .advanced-content details { margin-top: 12px; padding: 9px; border: 1px solid #40545f; border-radius: 6px; }
+      .advanced-content a { color: #8ddfff; }
+      .advanced-button { margin: 7px 0; padding: 10px 12px; border: 1px solid #66717a; border-radius: 6px; background: #29343b; color: #f3f7fb; cursor: pointer; }
+      .setup-code { white-space: pre-wrap; overflow-wrap: anywhere; background: #10171c; border-radius: 5px; padding: 10px; font-size: 12px; }
+      @media (max-width: 600px) { .setup-step { flex-basis: 100%; } }
+
       [hidden] { display: none !important; }
 
       #console {
@@ -133,37 +158,46 @@
       <div id="actions">
         <button id="btn-jailbreak" type="button" autofocus>Jailbreak</button>
         <button id="btn-hen" type="button" hidden disabled>Load HEN</button>
-        <button id="btn-existing-jb" type="button">★Debug Settings enabled — Finish HEN setup</button>
+        <button id="btn-existing-jb" type="button">Already jailbroken? Load payloads</button>
       </div>
-      <div id="existing-jb-help" hidden role="status" aria-live="polite"
-        style="margin-top:12px;border:1px solid #8b7748;border-radius:6px;padding:12px;color:#ffe6b5;font:13px/1.5 system-ui,sans-serif">
-        <strong>Already jailbroken — finish HEN setup</strong>
-        <p style="margin:8px 0">For an already-jailbroken PS5 14.00. Choose the host-assisted path if available, or use Kraken probe757's experimental localhost URL-fetch loader. This page cannot send raw TCP ELF bytes itself.</p>
-        <p style="margin:8px 0"><strong>Never repeat kstuff or HEN in the same boot if it might already be running.</strong> A failed or timed-out transfer requires a new clean session before retrying. The experimental 14.00 chain can crash or cause data loss.</p>
-        <button id="existing-jb-recheck" type="button" style="padding:10px 14px;border:1px solid #4d8a57;border-radius:6px;background:#1c3a24;color:#d8ffd9;font-weight:bold">Use host-assisted HEN</button>
-        <p id="existing-jb-message" style="margin:8px 0 0" role="status" aria-live="polite">Host-assisted HEN needs an active Kraken host bridge; GitHub Pages itself cannot provide one.</p>
-        <div id="bridge-setup" style="border:1px solid #377a88;border-radius:6px;margin-top:12px;padding:12px">
-          <strong>Recommended: Kraken native TCP bridge (PS5 + Android)</strong>
-          <p style="margin:8px 0">This uses Kraken's actual TCP 9021 ELF protocol, rather than assuming an HTTP API exists on that port. It downloads and SHA-256 verifies kstuff P3 and AniketosHEN 2.1, then sends them in order. <strong>Keep Termux running on your phone.</strong></p>
-          <p style="margin:8px 0">In Termux after a <strong>full PS5 restart</strong>, start the bridge:</p>
-          <pre style="overflow-wrap:anywhere;white-space:pre-wrap;background:#121c22;padding:10px;border-radius:5px;color:#d9f6ff">pkg install -y python
+      <div id="existing-jb-help" hidden role="region" aria-label="Already jailbroken payload loader">
+        <div class="setup-intro">
+          <strong>Already jailbroken?</strong>
+          <span>Load the two payloads in order. No phone or PC needed.</span>
+        </div>
+        <div class="setup-steps">
+          <button id="existing-jb-kstuff" type="button" class="setup-step">
+            <span class="step-number">1</span><span><strong>Load kstuff P3</strong><small>Run once per PS5 boot</small></span>
+          </button>
+          <button id="existing-jb-hen" type="button" class="setup-step">
+            <span class="step-number">2</span><span><strong>Load AniketosHEN</strong><small>After kstuff confirms success</small></span>
+          </button>
+        </div>
+        <p id="existing-jb-stage-status" class="setup-status" role="status" aria-live="polite">No payload attempts recorded in this browser tab.</p>
+        <p class="setup-note">If either payload is already running, don't load it again. The browser cannot verify a payload's actual startup. A timeout or unclear result means stop, not retry.</p>
+        <details id="existing-jb-advanced">
+          <summary>Advanced options &amp; troubleshooting</summary>
+          <div class="advanced-content">
+            <p>These buttons use Kraken's PS5 localhost ELF URL loader on port 9021. This method has been confirmed working on one PS5 Slim 14.00, but results on other consoles can vary.</p>
+            <button id="existing-jb-clear" type="button" class="advanced-button">Reset attempts after a full PS5 restart</button>
+            <details id="bridge-setup">
+              <summary>Android / Termux raw-TCP fallback</summary>
+              <p>Only use if the website method doesn't work. Keep Termux running on the same Wi-Fi network as your PS5.</p>
+              <pre class="setup-code">pkg install -y python
 curl -fL https://bobbypokemon24.github.io/kraken/kraken-bridge.py -o kraken-bridge.py
 python kraken-bridge.py --ps5 192.168.1.42 --fresh-boot</pre>
-          <p style="margin:8px 0">After jailbreaking, open the address printed by Termux on the PS5 (for example <code>http://PHONE_IP:8765/</code>) and choose <strong>Load kstuff + HEN</strong>. When instructed, return to the PS5 Home screen. On later attempts, omit <code>--fresh-boot</code> unless you actually restarted the console.</p>
-          <p style="margin:8px 0"><a href="kraken-bridge.py" style="color:#7ee0ff">View bridge source</a> · <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak" style="color:#7ee0ff">Kraken upstream</a></p>
-          <p style="margin:8px 0">This path still requires a live PS5 14.00 test. Verified transfer and HEN service checks are separate from browser navigation.</p>
-        </div>
-        <div style="border-top:1px solid #5a5c62;margin-top:12px;padding-top:12px">
-          <strong>PS5-only experimental localhost loader</strong>
-          <p style="margin:8px 0">Use only when Kraken probe757 exposes HTTP URL-fetch at <code>127.0.0.1:9021</code>. Each button navigates to the loader; return to this page for the next stage. No on-page success verification is possible.</p>
-          <button id="existing-jb-kstuff" type="button" style="padding:10px 14px;border:1px solid #8b7748;border-radius:6px;background:#443822;color:#ffe6b5;font-weight:bold;margin:4px">1 · Load kstuff P3</button>
-          <button id="existing-jb-hen" type="button" style="padding:10px 14px;border:1px solid #4d8a57;border-radius:6px;background:#1c3a24;color:#d8ffd9;font-weight:bold;margin:4px">2 · Load AniketosHEN</button>
-          <p style="margin:8px 0">Only press step 2 after kstuff reports successful initialization; skip step 1 if kstuff is already active. Browser navigation cannot prove success or safely automate both stages.</p>
-          <p id="existing-jb-stage-status" style="margin:8px 0;color:#f2d7a5" role="status" aria-live="polite">Stage status: no attempt recorded in this browser tab.</p>
-          <button id="existing-jb-clear" type="button" style="padding:8px 12px;border:1px solid #626b73;border-radius:6px;background:#252a32;color:#e2e7eb;font-weight:bold;margin:4px">Reset stage lock after NEW BOOT</button>
-          <p style="margin:8px 0">The stage lock prevents duplicate submissions from this browser tab. It cannot detect a different loader, a console reboot, or an existing HEN. Only reset after a full PS5 restart.</p>
-        </div>
-        <p style="margin:8px 0 0"><a href="hen-loader.html" style="color:#7ee0ff">Alternative: HEN-only Termux instructions</a></p>
+              <p>Only use <code>--fresh-boot</code> after completely restarting the console. Open the address printed by Termux on the PS5 and press Load kstuff + HEN.</p>
+              <a href="kraken-bridge.py">Bridge source</a>
+            </details>
+            <details>
+              <summary>Kraken host-assisted HEN</summary>
+              <p>This requires a separately running Kraken host with its own status endpoint. Ordinary GitHub Pages cannot provide it.</p>
+              <button id="existing-jb-recheck" type="button" class="advanced-button">Check host and request HEN</button>
+              <p id="existing-jb-message" role="status" aria-live="polite">No host check requested.</p>
+            </details>
+            <p><a href="hen-loader.html">Other HEN sender instructions</a></p>
+          </div>
+        </details>
       </div>
       <div id="payloads" hidden></div>
     </div>
