@@ -381,7 +381,7 @@ function inkjetLoadHenUrl(url) {
           inkjetSetHenReady('HEN is up — welcome to AniketosHEN. Press Reload HEN to reload without re-jailbreaking.');
         } else if (xhr.status >= 200 && xhr.status < 300) {
           inkjetSetHenBusy(false);
-          inkjetSetStatus('Bootstrapper sent — if HEN does not appear, press Load HEN / Reload HEN to retry.', 'busy');
+          inkjetSetStatus('ELF loader responded, but HEN is not confirmed running. Return Home and check Toolbox before trying again.', 'busy');
         } else {
           inkjetHenFailed(`Load HEN returned HTTP ${xhr.status}. Press Load HEN to retry.`);
         }
@@ -389,12 +389,8 @@ function inkjetLoadHenUrl(url) {
       xhr.onerror = function () {
         if (settled) return;
         settled = true;
-        if (tries < 20) {
-          setTimeout(attempt, 600);
-          return;
-        }
         report(`tries=${tries}|status=error`);
-        inkjetHenFailed('Load HEN failed to reach socksrv :9021. Press Load HEN to retry.');
+        inkjetHenFailed('Could not confirm local ELF loader at 127.0.0.1:9021. It may be offline or the browser may block the request. No jailbreak was attempted.');
       };
       xhr.ontimeout = function () {
         if (settled) return;
@@ -637,54 +633,23 @@ async function inkjetStartJailbreak() {
 
 // Existing-jailbreak HEN-only path: never infer a live loader from ★Debug Settings.
 // This needs Kraken's /inkjet/status host endpoint; GitHub Pages does not provide it.
+// Static GitHub Pages HEN-only route: an explicit user click sends one
+// request to the on-console ELF loader; no jailbreak exploit is executed.
 function inkjetCheckExistingJailbreak() {
   const panel = document.getElementById('existing-jb-help');
   const message = document.getElementById('existing-jb-message');
-  const recheck = document.getElementById('existing-jb-recheck');
-  if (!panel || !message || inkjet.running || inkjet.henBusy) return;
+  if (!panel || !message || inkjet.running || inkjet.henBusy || inkjet.shelluiBusy) return;
   panel.hidden = false;
-  message.textContent = 'Checking for a live jailbreak / ELF loader on this host…';
-  if (recheck) recheck.disabled = true;
-  try {
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', '/inkjet/status?t=' + Date.now(), true);
-    xhr.timeout = 4500;
-    function unavailable() {
-      if (recheck) recheck.disabled = false;
-      message.textContent = 'Cannot verify an active Kraken host. If you opened this from GitHub Pages, the Python host is not available here. Run the original Kraken host and open its User’s Guide page to use HEN-only loading.';
-      inkjetSetStatus('HEN-only unavailable: no verified Kraken host / ELF loader.', 'err');
-    }
-    xhr.onload = function () {
-      if (xhr.status < 200 || xhr.status >= 300) { unavailable(); return; }
-      let state = null;
-      try { state = JSON.parse(xhr.responseText || '{}'); } catch (ignore) {}
-      if (!state || typeof state.jailbroken !== 'boolean') { unavailable(); return; }
-      if (recheck) recheck.disabled = false;
-      const hen = state.hen_status || {};
-      if (!state.jailbroken && hen.state !== 'live' && hen.state !== 'done') {
-        message.textContent = 'Kraken host is reachable, but it does not report an active jailbreak. No HEN request was sent.';
-        inkjetSetStatus('HEN-only blocked: host has not verified the jailbreak.', 'err');
-        return;
-      }
-      inkjetApplyHostState(state);
-      if (state.shellui || state.hen_running || hen.state === 'live' || hen.state === 'done') {
-        message.textContent = 'Host reports HEN already active. Go to Home to confirm Toolbox before attempting a reload.';
-      } else {
-        message.textContent = 'Host confirms an active jailbreak. Load HEN is now available; no exploit rerun was needed.';
-      }
-      if (inkjet.henBtn) {
-        inkjet.henBtn.hidden = false;
-        inkjet.henBtn.disabled = false;
-      }
-    };
-    xhr.onerror = unavailable;
-    xhr.ontimeout = unavailable;
-    xhr.send();
-  } catch (e) {
-    if (recheck) recheck.disabled = false;
-    message.textContent = 'Could not query host: ' + String((e && e.message) || e);
-    inkjetSetStatus('HEN-only host check failed.', 'err');
+  // Debug Settings alone is not proof that the ELF loader is listening.
+  // This does NOT mark the console jailbroken or fake an HEN-ready verdict.
+  const url = new URL('bootstrapper.elf', window.location.href).href;
+  if (url.indexOf('https://') !== 0) {
+    message.textContent = 'A secure HTTPS HEN bootstrapper URL is required.';
+    inkjetSetStatus('HEN-only unavailable: HTTPS bootstrapper URL required.', 'err');
+    return;
   }
+  message.textContent = 'Sending HEN once to the existing ELF loader at 127.0.0.1:9021. This does not run the jailbreak again.';
+  inkjetLoadHenUrl(url);
 }
 
 function inkjetInit() {
