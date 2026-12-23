@@ -54,3 +54,11 @@ HEN can require authorization for its payload inventory, in which case the dashb
 One-tap smart check now also inspects the HEN-accessible kstuff P3 log for a reported FPKG patch success, ShadowMountPlus v2 config for `[library] install_all=on`, ShadowMountPlus debug log for SceShellCore launch/sandbox/install hook markers, and the exact Orbit Store `PPSA99177.ffpkg` image in `/data/homebrew` (or `/data/Homebrew`). The local bridge allows only three named log/config files and these two directory paths via GET; arbitrary file reads and writes are denied.
 
 All statuses are evidence-based, not proof of live hook integrity; unavailable/denied endpoints show *unverified*, not missing. The one-tap action is still diagnostics + a duplicate-safe plan, NOT unattended installation. HEN file APIs may require active authorization and may block the Termux bridge. Testing against the user's real console is outstanding.
+
+## v0.4: Actual post-jailbreak action
+
+Corrected ShadowMountPlus 1.7beta13 API integration: status/list routes use POST with JSON, not GET. The dashboard now probes /api/v1/version, /api/v1/settings, /api/v1/images and /api/v1/games, and recognizes PPSA99177 in the ShadowMountPlus catalog.
+
+Added a **Rescan homebrew library** action. Only available from the local bridge bound to **127.0.0.1**, after a successful ShadowMountPlus API v1 probe. Requires a user click and a confirmation dialog; sends a single documented /api/v1/scan request with reset_attempts=false. Throttled to at most once per 30 seconds per bridge process; does not reset attempts, restart payloads, update firmware or install packages. Action writes are disabled in LAN mode (--bind 0.0.0.0). Other API requests remain read-only.
+
+**Important:** Updating GitHub source alone does not update a previously downloaded Termux bridge. Download fresh index.html and bridge.py as described above and restart the local bridge. GitHub Pages may still be blocked from local HTTP APIs. This release is code-reviewed and JavaScript-syntax checked, not tested on a live PS5.
