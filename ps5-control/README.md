@@ -1,0 +1,44 @@
+# PS5 Control Center
+
+A $0 **post-jailbreak** dashboard for PS5 14.00, intended for use after AniketosHEN is running.
+
+## Use from Android Chrome
+
+In Termux, enter these commands:
+
+    pkg install python curl -y
+    mkdir -p ~/ps5-control
+    cd ~/ps5-control
+    curl -fL -o index.html https://raw.githubusercontent.com/bobbypokemon24/bobbypokemon24.github.io/main/ps5-control/index.html
+    curl -fL -o bridge.py https://raw.githubusercontent.com/bobbypokemon24/bobbypokemon24.github.io/main/ps5-control/bridge.py
+    python bridge.py
+
+Open **http://127.0.0.1:8765** on the same Android phone.
+
+## From the PS5 browser
+
+If your PS5 browser can open arbitrary LAN URLs, run on Android:
+
+    python bridge.py --bind 0.0.0.0
+
+Then open http://ANDROID-LAN-IP:8765 in your PS5 browser.
+
+**Security:** LAN bridge has NO password. Only use on a trusted private Wi-Fi network and do not expose to the internet. It supports *read-only* status endpoints. Stop the Termux process to shut it down.
+
+## GitHub Pages preview
+
+https://bobbypokemon24.github.io/ps5-control/
+
+GitHub Pages uses HTTPS; mixed-content rules and CORS may block fetches from HEN/ShadowMountPlus/Orbit Store local HTTP servers. Direct links to the services still open separately. Use the Termux bridge for reliable monitoring.
+
+## Features shipped in v0.1
+
+- HEN status check and direct HEN UI link.
+- Orbit Store version/registration error check and direct service link.
+- ShadowMountPlus service link and best-effort health endpoint probe (not guaranteed to exist on the installed build).
+- Post-jailbreak checklist, copyable diagnostics, and firmware 14.00 version warning.
+- All service actions read-only. **No installation, package changes, auto-updates, or payload starts**.
+
+## Future development
+
+Verify exact ShadowMountPlus endpoints, add library scan reporting, and later add user-approved authenticated operations. Hardware testing remains outstanding. Avoid upgrading away from the MotoSquid-patched AniketosHEN 2.1 solely because an upstream update is advertised.
