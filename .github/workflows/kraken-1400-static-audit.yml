@@ -21,6 +21,7 @@ jobs:
       - name: Validate Termux bridge
         run: |
           python3 -m py_compile kraken/kraken-bridge.py
+          python3 -m unittest discover -s kraken -p 'test_kraken_bridge.py' -v
           python3 - <<'PY'
           import ast
           from pathlib import Path
