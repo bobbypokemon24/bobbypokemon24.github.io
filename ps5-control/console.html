@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PS5 Control Center — Console Mode</title>
+<style>:root{color-scheme:dark}*{box-sizing:border-box}body{font:16px system-ui,-apple-system,sans-serif;color:#f5f8ff;background:#0c1323;margin:0 auto;max-width:920px;padding:22px 15px 65px}h1{font-size:clamp(1.7rem,5vw,2.4rem);margin:3px 0}h2{font-size:1.12rem;margin:0 0 9px}p{line-height:1.5;color:#b6c7de}small{color:#a6bad2}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.card{background:#18263c;border:1px solid #344b6c;border-radius:16px;padding:17px;margin:12px 0}.btn,button{font:600 15px system-ui;color:white;background:#285b80;border:1px solid #487da4;border-radius:12px;padding:12px 16px;display:inline-block;margin:5px 5px 5px 0;text-decoration:none;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}button.alt,.btn.alt{background:#202f46}.good{color:#7fe1ae}.bad{color:#ffacac}.warn{color:#ffd08b}.muted{color:#afc0d7}code{word-break:break-all;color:#b6dbff}.stat{font-size:1.08rem;font-weight:650}#steps li{margin:10px 0;line-height:1.45}#log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:290px;overflow:auto;font-size:.85rem}footer{font-size:.82rem;color:#8499b4;padding:10px}</style></head>
+<body><header><small>POST-JAILBREAK · SAME-ORIGIN CONSOLE MODE · PS5 FW 14.00</small><h1>🎮 PS5 Control Center</h1><p>Smart setup for ShadowMountPlus + Orbit Store. Checks the current console before making any changes.</p></header>
+<div class="card"><h2>One-tap check</h2><button id="check" onclick="refresh()">⚡ Check what's already working</button><p id="mainStatus">No connection checked yet.</p><small>Nothing is installed, restarted or changed by checking.</small></div>
+<div class="grid">
+<section class="card"><h2>ShadowMountPlus</h2><div id="smp" class="stat">Not checked</div><p id="smptext"></p></section>
+<section class="card"><h2>Orbit Store</h2><div id="orbit" class="stat">Not checked</div><p id="orbittext"></p></section>
+<section class="card"><h2>Orbit image</h2><div id="image" class="stat">Not checked</div><p id="imagetext"></p></section>
+<section class="card"><h2>Library registration</h2><div id="registered" class="stat">Not checked</div><p id="registeredtext"></p></section>
+</div>
+<section class="card"><h2>Next steps</h2><ol id="steps"><li>Press Check what's already working.</li></ol><p class="muted">The dashboard deliberately does not reload HEN or kstuff. Check them using the HEN interface.</p><a class="btn alt" href="http://192.168.1.42:5055/" target="_blank" id="hen">Open AniketosHEN</a><a class="btn alt" href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/releases/tag/v1.1.0" target="_blank" rel="noopener">Tested Kraken files</a></section>
+<section class="card"><h2>Actions requiring your approval</h2>
+<p>Only use these if the status checks identify a problem. Neither action replaces payloads or firmware.</p>
+<button id="scanBtn" onclick="requestScan()" disabled>Rescan library</button>
+<button id="repairBtn" onclick="repairOrbit()" disabled>Repair Orbit registration</button>
+<p id="actionStatus" aria-live="polite">Actions unavailable until ShadowMountPlus responds.</p>
+<small>Registration repair adds the verified existing Orbit image as a manual source, then queues a scan. It skips titles already installed in the PS5 app database.</small></section>
+<section class="card"><h2>Diagnostics</h2><button class="alt" onclick="copyReport()">Copy report</button><details><summary>View checks and errors</summary><pre id="log"></pre></details></section>
+<footer>This page must be served from the PS5 ShadowMountPlus web server at http://PS5-IP:10101/ . GitHub Pages cannot provide same-origin access. ShadowMountPlus API has no authentication; keep the PS5 on a trusted LAN. No PSN login required.</footer>
+<script>
+"use strict";
+const TITLE="PPSA99177", PATHS=["/data/homebrew/PPSA99177.ffpkg","/data/Homebrew/PPSA99177.ffpkg"];
+let snapshot={},busy=false,lastAction=0;
+const el=id=>document.getElementById(id);
+function mark(id,ok,value,detail){el(id).textContent=value;el(id).className="stat "+(ok===true?"good":ok===false?"bad":"warn");el(id+"text").textContent=detail||""}
+function line(text){const node=document.createElement("li");node.textContent=text;el("steps").appendChild(node)}
+async function api(path,body={}){
+  const ctrl=new AbortController();const timeout=setTimeout(()=>ctrl.abort(),8500);
+  try{const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",signal:ctrl.signal});
+    const data=await response.json();if(!response.ok||data.status!==0)throw new Error(data.error||"HTTP "+response.status+" (status "+data.status+")");return data
+  }finally{clearTimeout(timeout)}
+}
+function evaluate(){
+  const v=snapshot.version,images=snapshot.images?.images,games=snapshot.games?.games,manual=snapshot.manual?.paths;
+  const valid=v?.api_version===1&&v?.status===0, caps=new Set(v?.capabilities||[]);
+  const game=Array.isArray(games)?games.find(g=>g.title_id===TITLE):null;
+  const installed=game?.installed===true;
+  const matches=Array.isArray(images)?images.filter(x=>PATHS.includes(x.path)&&x.source_available!==false&&x.complete!==false):[];
+  const unique=matches.length===1?matches[0].path:null;
+  const manualPresent=Array.isArray(manual)&&manual.some(x=>PATHS.includes(x));
+  return {valid,caps,game,installed,unique,manualPresent,canRepair:valid&&!installed&&!!unique&&caps.has("add_manual_source")&&caps.has("rescan")&&caps.has("list_images")&&caps.has("list_games")};
+}
+async function refresh(){
+ if(busy)return;busy=true;el("check").disabled=true;el("mainStatus").textContent="Checking console…";el("steps").replaceChildren();
+ const paths=[["version","/api/v1/version"],["images","/api/v1/images"],["games","/api/v1/games"],["manual","/api/v1/manual/list"]];
+ const pairs=await Promise.all(paths.map(async ([key,path])=>{try{return [key,await api(path)]}catch(error){return [key,{error:String(error)}]}}));
+ snapshot=Object.fromEntries(pairs);const q=evaluate(),v=snapshot.version;
+ mark("smp",q.valid,true?"API verified":"",q.valid?"Version "+(v.shadowmount_version||"unknown"):v?.error||"API v1 not verified");
+ mark("image",q.unique?true:null,q.unique?"Image detected":"Not verified",q.unique||"No unique usable PPSA99177.ffpkg in image inventory");
+ mark("registered",q.installed?true:q.game?false:null,q.installed?"Installed":q.game?"Source tracked; not installed":"Not verified",q.game?"Title "+TITLE+" · installed="+String(q.game.installed):"No confirmed PS5 registration");
+ mark("orbit",q.installed?true:null,q.installed?"Ready to check Home":"Not confirmed",q.installed?"The system database reports the app installed. Launch on PS5 to verify.":"ShadowMountPlus registration does not alone prove the Orbit service is healthy.");
+ if(!q.valid){line("Start ShadowMountPlus through AniketosHEN; no payloads will be started automatically.");}
+ else{line("ShadowMountPlus API v1 already working — skip restarting it.");
+ if(q.installed)line("Orbit Store is registered. No repair needed; check the PS5 Home screen.");
+ else if(q.unique)line("Orbit image found; if it is not on PS5 Home, use Repair Orbit registration below.");
+ else line("Orbit image not uniquely detected. Confirm PPSA99177.ffpkg under /data/homebrew before attempting repair.");
+ if(q.manualPresent&&!q.installed)line("Orbit image is already in the manual source list; a scan may be enough.");
+ }
+ line("Confirm HEN and kstuff P3 in the HEN interface if needed; this page does not control them.");
+ el("scanBtn").disabled=!(q.valid&&q.caps.has("rescan"));
+ el("repairBtn").disabled=!q.canRepair;
+ el("mainStatus").textContent=q.valid?"Checked: existing working components are preserved.":"Cannot verify ShadowMountPlus. No changes made.";
+ el("log").textContent=JSON.stringify({checkedAt:new Date().toISOString(),data:snapshot},null,2);
+ busy=false;el("check").disabled=false;
+}
+async function requestScan(){
+ const q=evaluate();if(!q.valid||!q.caps.has("rescan")||busy)return;
+ if(Date.now()-lastAction<45000){el("actionStatus").textContent="Check the previous scan result before retrying.";return}
+ if(!confirm("Request one library rescan? No payloads will restart, and scan retry counters will not be reset."))return;
+ await act("Scanning…",async()=>{const scan=await api("/api/v1/scan",{reset_attempts:false});lastAction=Date.now();return scan.scan_deferred?"Rescan queued but deferred: "+scan.scan_deferred_reason:"Rescan queued. Refresh after ShadowMountPlus processes it."});
+}
+async function repairOrbit(){
+ const q=evaluate();if(busy||!q.canRepair)return;
+ if(Date.now()-lastAction<45000){el("actionStatus").textContent="Check the previous action result before retrying.";return}
+ const path=q.unique;
+ if(!confirm("Add this existing Orbit image as a source and rescan?\n"+path+"\n\nNo existing payloads will be restarted or files replaced."))return;
+ await act("Rechecking registration…",async()=>{
+  const version=await api("/api/v1/version");if(version.api_version!==1||!version.capabilities.includes("add_manual_source"))throw Error("Unsupported API.");
+  const games=await api("/api/v1/games");if(games.games.some(g=>g.title_id===TITLE&&g.installed===true))return "Orbit is already registered — skipped.";
+  const images=await api("/api/v1/images");const matches=images.images.filter(i=>PATHS.includes(i.path)&&i.complete!==false&&i.source_available!==false);
+  if(matches.length!==1||matches[0].path!==path)throw Error("Orbit image changed or unavailable. No modifications made.");
+  const added=await api("/api/v1/manual/add",{path});lastAction=Date.now();
+  try{const scan=await api("/api/v1/scan",{reset_attempts:false});
+    return "Orbit source "+(added.changed?"added":"already present")+"; rescan "+(scan.scan_deferred?"deferred":"queued")+". Verify PS5 Home.";
+  }catch(err){return "Source saved but rescan failed: "+err.message+". Use Rescan later."; }
+ });
+}
+async function act(message,task){
+ busy=true;el("scanBtn").disabled=true;el("repairBtn").disabled=true;el("check").disabled=true;el("actionStatus").textContent=message;
+ try{el("actionStatus").textContent=await task()}catch(err){el("actionStatus").textContent="Action not completed: "+err.message}
+ finally{busy=false;el("check").disabled=false;const q=evaluate();el("scanBtn").disabled=!(q.valid&&q.caps.has("rescan"));el("repairBtn").disabled=!q.canRepair}
+}
+function copyReport(){const text=el("log").textContent;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>alert("Copied"),()=>prompt("Copy:",text));else prompt("Copy:",text)}
+if(location.protocol!=="http:"||location.port!=="10101"){el("mainStatus").textContent="Console mode must be hosted at http://PS5-IP:10101/. Do not use this page directly on GitHub Pages.";el("check").disabled=true}else{el("hen").href="http://"+location.hostname+":5055/";refresh()}
+</script>
+</body></html>
