@@ -133,15 +133,16 @@
       <div id="actions">
         <button id="btn-jailbreak" type="button" autofocus>Jailbreak</button>
         <button id="btn-hen" type="button" hidden disabled>Load HEN</button>
-        <button id="btn-existing-jb" type="button">Already have ★Debug Settings (HEN only)</button>
+        <button id="btn-existing-jb" type="button">★Debug Settings enabled — Finish HEN setup</button>
       </div>
       <div id="existing-jb-help" hidden role="status" aria-live="polite"
         style="margin-top:12px;border:1px solid #8b7748;border-radius:6px;padding:12px;color:#ffe6b5;font:13px/1.5 system-ui,sans-serif">
-        <strong>Already jailbroken — HEN-only</strong>
-        <p style="margin:8px 0">This PS5-only option uses Kraken probe757's HTTP URL-fetch mode at <code>127.0.0.1:9021</code> to request the existing HEN bootstrapper, without rerunning the exploit. The launcher must already be active from the current boot; ★Debug Settings alone does not guarantee that.</p>
-        <p style="margin:8px 0">This is experimental. It will navigate away from the page to the local loader. If your existing loader does not support HTTP URL-fetch, the browser may show a connection error. Do not repeatedly trigger HEN if it may already be running.</p>
-        <button id="existing-jb-recheck" type="button" style="padding:10px 14px;border:1px solid #4d8a57;border-radius:6px;background:#1c3a24;color:#d8ffd9;font-weight:bold">Send HEN via local loader</button>
-        <p style="margin:8px 0 0">No phone or computer is needed for this attempt. A compatible localhost URL-fetch loader is required. Loading HEN is not guaranteed.</p>
+        <strong>Already jailbroken — finish HEN setup</strong>
+        <p style="margin:8px 0">Checks whether this page has a compatible Kraken host bridge. With a verified bridge it can request HEN and show its reported status. Static GitHub Pages alone <strong>cannot</strong> inject raw ELF bytes into port 9021 or reliably start kstuff and HEN together.</p>
+        <p style="margin:8px 0">Your previous PS5 14.00 session loaded kstuff P3 but AniketosHEN timed out. If HEN was already attempted in this boot, do not inject it again. This option will not silently repeat kstuff.</p>
+        <button id="existing-jb-recheck" type="button" style="padding:10px 14px;border:1px solid #4d8a57;border-radius:6px;background:#1c3a24;color:#d8ffd9;font-weight:bold">Check bridge &amp; load HEN</button>
+        <p id="existing-jb-message" style="margin:8px 0 0" role="status" aria-live="polite">Only the compatible host bridge can request the full HEN loader from this page. The existing localhost URL-fetch option is experimental and not a validated full setup.</p>
+        <p style="margin:8px 0 0"><a href="hen-loader.html" style="color:#7ee0ff">Alternative: HEN-only Termux instructions</a></p>
       </div>
       <div id="payloads" hidden></div>
     </div>
