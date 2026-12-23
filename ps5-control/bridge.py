@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only bridge for PS5 Control Center. Python standard library only."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs, urlencode
 from urllib.request import Request, urlopen
 import argparse
 import ipaddress
@@ -23,7 +23,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def do_GET(self):
-        path = urlsplit(self.path).path
+        parsed = urlsplit(self.path)
+        path = parsed.path
         if path in ("/", "/index.html"):
             f = HOME / "index.html"
             if not f.is_file():
@@ -34,7 +35,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, b'{"error":"Unsupported endpoint"}')
         service = tokens[2]
         endpoint = "/" + tokens[3]
-        if endpoint not in ALLOW[service]:
+        allowed_text = {"/data/kstuff_p3.log", "/data/shadowmount/config.ini", "/data/shadowmount/debug.log"}
+        params = parse_qs(parsed.query)
+        if service == "hen" and endpoint == "/api/v1/files/text":
+            names = params.get("path", [])
+            if len(names) != 1 or names[0] not in allowed_text:
+                return self.reply(403, b'{"error":"File not allowed"}')
+            endpoint += "?" + urlencode({"path": names[0], "max": 262144 if names[0].endswith("debug.log") else 65536})
+        elif endpoint not in ALLOW[service]:
             return self.reply(403, b'{"error":"Read endpoint not allowed"}')
         host = self.headers.get("X-PS5-IP", "192.168.1.42")
         try:
