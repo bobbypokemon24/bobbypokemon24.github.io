@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Kraken HEN-only — iPhone setup</title>
+<style>body{font:16px/1.55 system-ui,-apple-system,sans-serif;background:#131416;color:#e8edf3;margin:0;padding:20px}main{max-width:800px;margin:auto}h1{color:#7ee0ff}a{color:#7ee0ff}code,pre{font-family:ui-monospace,monospace}pre{padding:16px;border:1px solid #526475;border-radius:8px;overflow:auto;background:#1d2329;white-space:pre-wrap;overflow-wrap:anywhere}.box{border:1px solid #92764b;padding:14px;border-radius:8px;background:#25241c}button{padding:12px 20px;border:1px solid #59aaca;border-radius:8px;background:#17333d;color:white;font-size:16px}input{padding:10px;background:#242d36;color:white;border:1px solid #526475;border-radius:6px;font:16px monospace;width:200px;max-width:100%}</style></head>
+<body><main><p><a href="./">← Back to Kraken</a></p><h1>Load HEN without re-jailbreaking</h1>
+<div class="box"><strong>PS5 firmware 14.00 only.</strong> This requires an already-running Kraken ELF loader on the PS5 (raw TCP port 9021). ★Debug Settings alone is not proof the loader is running. Experimental HEN/kstuff can crash the console or cause data loss. Back up saves first. This procedure has <strong>not</strong> been tested on your PS5.</div>
+<h2>What you need</h2><p>An iPhone running the free iSH Linux shell app, with the iPhone and PS5 on the same Wi-Fi network. The GitHub Pages browser itself cannot transmit raw TCP ELF payloads.</p>
+<h2>Step 1 — Find PS5 IP</h2><p>On PS5: Settings → Network → Connection Status. Note the IPv4 address.</p>
+<label for="ip">Your PS5 local IPv4 address</label><p><input id="ip" placeholder="192.168.1.55" inputmode="decimal"/></p>
+<h2>Step 2 — Set up iSH on your iPhone</h2><p>Install iSH from the App Store, open it, and enter these commands (tap the copy button):</p>
+<pre id="commands">apk update
+apk add python3
+wget -O iphone_hen_sender.py https://raw.githubusercontent.com/bobbypokemon24/bobbypokemon24.github.io/main/kraken/iphone_hen_sender.py
+python3 iphone_hen_sender.py 192.168.1.55</pre><button type="button" id="copy">Copy commands</button>
+<h2>Step 3 — Send only after checking</h2><p>The sender checks whether HEN already appears active, then whether port 9021 is available. It downloads and verifies the pinned upstream firmware-14.00 kstuff and AniketosHEN 2.1 ELF files. Before typing <code>SEND</code>, leave User's Guide on the PS5 and return to the Home screen. The sender then sends kstuff followed by HEN, mirroring upstream Kraken's host. Return to Home to verify the HEN Toolbox appears.</p>
+<p>It does not run the jailbreak, automatically retry, or treat sent bytes as proof that HEN is running. If TCP 9021 is closed, the sender stops; it cannot revive a stopped loader.</p>
+<p><a href="iphone-hen.md">Full instructions and troubleshooting</a> · <a href="iphone_hen_sender.py">Read sender source</a> · <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak">Upstream Kraken source</a></p>
+</main><script>
+(function(){
+const input=document.getElementById('ip'),commands=document.getElementById('commands');
+function update(){let v=input.value.trim(),parts=v.split('.'),valid=parts.length===4&&parts.every(p=>/^[0-9]{1,3}$/.test(p)&&Number(p)<=255)&&Number(parts[0])>0&&Number(parts[0])<224&&Number(parts[0])!==127;commands.textContent='apk update\napk add python3\nwget -O iphone_hen_sender.py https://raw.githubusercontent.com/bobbypokemon24/bobbypokemon24.github.io/main/kraken/iphone_hen_sender.py\npython3 iphone_hen_sender.py '+(valid?v:'192.168.1.55');}
+input.addEventListener('input',update);document.getElementById('copy').addEventListener('click',function(){let text=commands.textContent; if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(()=>{document.getElementById('copy').textContent='Copied!'},()=>{window.prompt('Copy these commands',text)})}else{window.prompt('Copy these commands',text)}});update();
+})();
+</script></body></html>
