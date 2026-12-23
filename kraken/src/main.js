@@ -578,6 +578,93 @@ function inkjetLoadHen() {
   }
 }
 
+function inkjetSetShelluiBusy(busy) {
+  inkjet.shelluiBusy = busy;
+  if (inkjet.shelluiBtn) {
+    const canReset = !!(inkjet.jailbroken && inkjet.hostState && inkjet.hostState.hen_running);
+    inkjet.shelluiBtn.disabled = busy || !canReset;
+    inkjet.shelluiBtn.textContent = busy ? 'Resetting ShellUI…' : 'Reset ShellUI';
+  }
+  if (inkjet.henBtn) {
+    inkjet.henBtn.disabled = busy || inkjet.henBusy || !inkjet.jailbroken;
+  }
+  inkjetSetProgress(busy);
+}
+
+function inkjetShelluiResetFailed(message) {
+  inkjetSetShelluiBusy(false);
+  inkjetSetStatus(message || 'ShellUI reset failed. Try Reload HEN.', 'err');
+  inkjetRefreshState();
+}
+
+function inkjetPollShelluiReset() {
+  const started = Date.now();
+  if (inkjet.shelluiPollTimer) clearTimeout(inkjet.shelluiPollTimer);
+
+  function poll() {
+    if (!inkjet.shelluiBusy) return;
+    try {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', '/inkjet/status?t=' + Date.now(), true);
+      xhr.timeout = 5000;
+      xhr.onload = function () {
+        if (!inkjet.shelluiBusy) return;
+        let st = null;
+        try { st = JSON.parse(xhr.responseText || '{}'); } catch (ignore_json) {}
+        const rs = st && st.shellui_reset ? st.shellui_reset : null;
+        if (rs && rs.state === 'done') {
+          inkjet.hostState = st;
+          inkjetSetShelluiBusy(false);
+          inkjetSetStatus(rs.message || 'ShellUI reset — Toolbox reconnected.', 'ok');
+          inkjetRefreshState();
+          return;
+        }
+        if (rs && rs.state === 'failed') {
+          inkjetShelluiResetFailed(rs.message || 'ShellUI reset failed. Try Reload HEN.');
+          return;
+        }
+        if (rs && rs.message) inkjetSetStatus(rs.message, 'busy');
+        if (Date.now() - started > 90000) {
+          inkjetShelluiResetFailed('ShellUI reset timed out. Try Reload HEN.');
+          return;
+        }
+        inkjet.shelluiPollTimer = setTimeout(poll, 1000);
+      };
+      xhr.onerror = function () {
+        if (inkjet.shelluiBusy) inkjet.shelluiPollTimer = setTimeout(poll, 1500);
+      };
+      xhr.ontimeout = function () {
+        if (inkjet.shelluiBusy) inkjet.shelluiPollTimer = setTimeout(poll, 1500);
+      };
+      xhr.send();
+    } catch (ignore_poll) {
+      if (inkjet.shelluiBusy) inkjet.shelluiPollTimer = setTimeout(poll, 1500);
+    }
+  }
+
+  poll();
+}
+
+function inkjetResetShellui() {
+  if (!inkjet.jailbroken || inkjet.henBusy || inkjet.shelluiBusy) return;
+  inkjetSetShelluiBusy(true);
+  inkjetSetStatus('Resetting ShellUI — Home will restart briefly and the Toolbox will reconnect…', 'busy');
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/beacon/SHELLUI_RESET', true);
+    xhr.setRequestHeader('Content-Type', 'text/plain');
+    xhr.onload = function () {
+      inkjetPollShelluiReset();
+    };
+    xhr.onerror = function () {
+      inkjetShelluiResetFailed('Could not ask the host to reset ShellUI.');
+    };
+    xhr.send('ui=inkjet&t=' + Date.now());
+  } catch (error) {
+    inkjetShelluiResetFailed('Could not ask the host to reset ShellUI: ' + String((error && error.message) || error));
+  }
+}
+
 async function inkjetStartJailbreak() {
   if (inkjet.running || inkjet.jailbroken) return;
   inkjet.running = true;
