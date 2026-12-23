@@ -42,3 +42,9 @@ GitHub Pages uses HTTPS; mixed-content rules and CORS may block fetches from HEN
 ## Future development
 
 Verify exact ShadowMountPlus endpoints, add library scan reporting, and later add user-approved authenticated operations. Hardware testing remains outstanding. Avoid upgrading away from the MotoSquid-patched AniketosHEN 2.1 solely because an upstream update is advertised.
+
+## One-tap smart check (v0.2)
+
+Uses read-only HEN health, HEN payload inventory, Orbit Store state and best-effort ShadowMountPlus health. Running payloads are detected and skipped. It provides the shortest next-step checklist and direct links for missing components. No payloads are launched, settings changed, or packages installed by the dashboard. Protected actions continue inside official interfaces with their built-in approvals.
+
+HEN can require authorization for its payload inventory, in which case the dashboard reports that status as unknown rather than assuming the payload is absent. GitHub Pages may block local HTTP fetches; use the Termux bridge for detection. This version has not been hardware-tested on a console.
