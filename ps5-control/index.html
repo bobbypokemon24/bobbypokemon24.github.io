@@ -9,8 +9,8 @@ function save(){var v=E('ip').value.trim();var parts=v.split('.');if(parts.lengt
 async function req(service,path,port){var url=bridge?('/api/'+service+path):('http://'+ip+':'+port+path);var c=new AbortController(),t=setTimeout(function(){c.abort()},6500);
 try{var r=await fetch(url,{signal:c.signal,cache:'no-store',headers:bridge?{'X-PS5-IP':ip}:{}}),str=await r.text();if(!r.ok)throw Error('HTTP '+r.status+' '+str.slice(0,75));var j=JSON.parse(str);if(j&&j.error)throw Error(typeof j.error==='string'?j.error:j.error.message||'API error');return j&&Object.prototype.hasOwnProperty.call(j,'data')?j.data:j}finally{clearTimeout(t)}}
 function state(id,ok,text){E(id).textContent=text;E(id).className=ok===true?'ok':ok===false?'err':'sub'}
-async function poll(){var jobs=[['hen','/api/v1/health',5055],['payloads','/api/v1/payloads',5055],['shadow','/api/v1/health',10101],['orbit','/api/v1/system',34177],['kstuff','/api/v1/files/text?path=%2Fdata%2Fkstuff_p3.log',5055],['smpconfig','/api/v1/files/text?path=%2Fdata%2Fshadowmount%2Fconfig.ini',5055],['smplog','/api/v1/files/text?path=%2Fdata%2Fshadowmount%2Fdebug.log',5055]];
-await Promise.all(jobs.map(async function(x){try{results[x[0]]={data:await req(['payloads','kstuff','smpconfig','smplog'].includes(x[0])?'hen':x[0],x[1],x[2])}}catch(e){results[x[0]]={error:String(e)}}}));
+async function poll(){var jobs=[['hen','/api/v1/health',5055],['payloads','/api/v1/payloads',5055],['shadow','/api/v1/health',10101],['orbit','/api/v1/system',34177],['kstuff','/api/v1/files/text?path=%2Fdata%2Fkstuff_p3.log',5055],['smpconfig','/api/v1/files/text?path=%2Fdata%2Fshadowmount%2Fconfig.ini',5055],['smplog','/api/v1/files/text?path=%2Fdata%2Fshadowmount%2Fdebug.log',5055],['homebrew','/api/v1/files/list?path=%2Fdata%2Fhomebrew',5055],['Homebrew','/api/v1/files/list?path=%2Fdata%2FHomebrew',5055]];
+await Promise.all(jobs.map(async function(x){try{results[x[0]]={data:await req(['payloads','kstuff','smpconfig','smplog','homebrew','Homebrew'].includes(x[0])?'hen':x[0],x[1],x[2])}}catch(e){results[x[0]]={error:String(e)}}}));
 var h=results.hen.data,sh=results.shadow.data,o=results.orbit.data;
 state('hen',h?true:false,h?'HEN API responding · ShellUI '+String(h.shellui===undefined?'unknown':h.shellui):'Not verified · '+results.hen.error);
 state('shadow',sh?true:null,sh?'ShadowMount+ API responding':'Web interface may still be running; health endpoint unverified');
@@ -27,10 +27,12 @@ var sec=/\[library\]([\s\S]*?)(?=\n\[|$)/i.exec(cfg),setting=sec&&/^\s*install_a
 data.push((setting?'✓':'?')+' ShadowMountPlus library registration: '+(setting?'enabled':'not confirmed as enabled'));
 var hooks=/hooks installed:.*launch=1.*sandbox=1.*install=1/i.test(sl);
 data.push((hooks?'✓':'?')+' ShadowMountPlus hooks: '+(hooks?'all 3 verified in log':'not confirmed in available log'));
+var files=[results.homebrew&&results.homebrew.data,results.Homebrew&&results.Homebrew.data].filter(Boolean),found=files.some(function(dir){var entries=Array.isArray(dir)?dir:Array.isArray(dir.items)?dir.items:[];return entries.some(function(e){return e.name==='PPSA99177.ffpkg'&&e.type==='file'&&e.size>200000000})});
+data.push((found?'✓':'?')+' Orbit Store image: '+(found?'PPSA99177.ffpkg found in Homebrew':'could not confirm image in Homebrew'));
 var o=results.orbit&&results.orbit.data;
 data.push((o&&o.launcherStatus!=='error'?'✓':'?')+' Orbit Store app registration: '+(o?(o.launcherError||o.launcherStatus||'unknown'):'not verified'));
 E('deepchecks').textContent=data.join('\n');E('deepchecks').style.whiteSpace='pre-line';
-return {kp:kp,settings:!!setting,hooks:hooks}
+return {kp:kp,settings:!!setting,hooks:hooks,orbitImage:found}
 }
 function buildPlan(){E('steps').replaceChildren();var h=results.hen.data,o=results.orbit.data,p=results.payloads.data;
 var list=Array.isArray(p)?p:(p&&Array.isArray(p.items)?p.items:null);
@@ -44,6 +46,7 @@ if(orbitPayload&&orbitPayload.running){ready++;item('✓ Orbit payload already r
 if(kstuffPayload){item('kstuff payload '+(kstuffPayload.running?'reported running':'installed but not confirmed running')+'. Verify P3 patch success in kstuff_p3.log; detection alone is not proof.')}else item('kstuff P3 not listed among saved HEN payloads. This does not prove it is absent: check /data/kstuff_p3.log.', 'http://'+ip+':5055/#/files/data','Open kstuff log');}
 else{unknown++;item('Payload list could not be retrieved. Do not send duplicates; inspect the existing list in HEN.', 'http://'+ip+':5055/#/payloads/installed','Open payload manager')}
 if(o){ready++;item('✓ Orbit Store '+(o.version||'')+' service is reachable — SKIP service startup.');if(o.launcherStatus==='error'){item('Orbit app registration is not ready: '+o.launcherError+'. Use ShadowMount+ Library to inspect PPSA99177.ffpkg; its Installation screen may ask for destination rather than register the existing image.','http://'+ip+':10101/','Open ShadowMount+ Library')}else item('Orbit launcher reports '+(o.launcherStatus||'unknown')+'. Check the PS5 Home screen before assuming the app launches.')}else{unknown++;item('Orbit service could not be verified. Inspect payload status before starting anything.','http://'+ip+':5055/#/payloads/installed','Open payload manager')}
+if(!deep.orbitImage){item('Orbit Store native image was not verified in /data/homebrew. Confirm PPSA99177.ffpkg exists before registering it.','http://'+ip+':5055/#/files/data','Open file manager')}
 if(!deep.kp){item('kstuff P3 patch success is not yet verified. Check the log; do not blindly restart it.','http://'+ip+':5055/#/files/data','Open log')}
 if(!deep.settings){item('ShadowMountPlus install_all is not confirmed as enabled. Inspect Settings or config.ini before attempting title registration.','http://'+ip+':10101/','Open ShadowMount+ settings')}
 if(!deep.hooks){item('ShadowMountPlus launch/sandbox/install hooks not confirmed in recent log. Inspect its debug.log.','http://'+ip+':5055/#/files/data','Open file manager')}
