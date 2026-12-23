@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 PORTS = {"hen": 5055, "shadow": 10101, "orbit": 34177}
-ALLOW = {"hen": {"/api/v1/health"}, "shadow": {"/api/v1/health"}, "orbit": {"/api/v1/system"}}
+ALLOW = {"hen": {"/api/v1/health", "/api/v1/payloads"}, "shadow": {"/api/v1/health"}, "orbit": {"/api/v1/system"}}
 HOME = Path(__file__).resolve().parent
 
 class Handler(BaseHTTPRequestHandler):
