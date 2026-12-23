@@ -29,7 +29,7 @@ jobs:
           assert html.count('id="existing-jb-recheck"') == 1
           assert 'function inkjetCheckExistingJailbreak()' in main
           assert 'function inkjetOpenExistingHenWebUi()' in main
-          assert 'Check bridge &amp; load HEN' in html
+          assert 'Use host-assisted HEN' in html
           assert 'id="existing-jb-message"' in html
           assert 'function inkjetOpenExistingHenWebUi()' in main
           assert "xhr.open('GET', '/inkjet/status?t=' + Date.now(), true);" in main
@@ -37,7 +37,6 @@ jobs:
           assert 'state.hen_running || state.shellui' in main
           assert "['sent', 'booting', 'stalled'].includes(state.hen_status.state)" in main
           assert 'inkjetLoadHenHost();' in main
-          assert "window.location.assign(target);" not in main
           assert "if (tries < 20)" not in main
           assert 'id="existing-jb-kstuff"' in html
           assert 'id="existing-jb-hen"' in html
@@ -45,5 +44,5 @@ jobs:
           assert "encodeURIComponent(source)" in main
           assert "window.location.assign(target);" in main
           assert 'function inkjetStartJailbreak()' in main
-          print('PASS: HEN host-bridge verification, duplicate prevention, and normal jailbreak code present')
+          print('PASS: host verification, explicit localhost stages, and jailbreak code present')
           PY
