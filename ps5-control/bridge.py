@@ -21,9 +21,11 @@ TEXT_ALLOW = {"/data/kstuff_p3.log", "/data/shadowmount/config.ini",
               "/data/shadowmount/debug.log"}
 DIR_ALLOW = {"/data/homebrew", "/data/Homebrew"}
 SHADOW_READ = {"/api/v1/version", "/api/v1/settings", "/api/v1/images",
-               "/api/v1/games", "/api/v1/debug-log"}
+               "/api/v1/games", "/api/v1/debug-log", "/api/v1/manual/list"}
 LOCK = threading.Lock()
 LAST_SCAN = [0.]
+LAST_REPAIR = [0.]
+ORBIT_IMAGE_PATHS = {"/data/homebrew/PPSA99177.ffpkg", "/data/Homebrew/PPSA99177.ffpkg"}
 
 def private_ip(value):
     try:
@@ -104,17 +106,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(502, str(err))
 
     def do_POST(self):
-        if self.path != "/api/actions/rescan":
+        if self.path not in ("/api/actions/rescan", "/api/actions/repair-orbit"):
             return self.fail(405, "Action not allowed")
         host = self.headers.get("Host", "")
         origin = self.headers.get("Origin", "")
         expected = "http://127.0.0.1:%d" % self.server.server_port
-        # Write actions are only enabled on the phone's own localhost.
         if self.server.server_address[0] != "127.0.0.1":
             return self.fail(403, "LAN mode is read-only")
         if self.client_address[0] != "127.0.0.1" or host != "127.0.0.1:%d" % self.server.server_port or origin != expected:
             return self.fail(403, "Local browser origin required")
-        if self.headers.get("X-PS5-Control-Confirm") != "rescan":
+        action = "repair-orbit" if self.path.endswith("/repair-orbit") else "rescan"
+        if self.headers.get("X-PS5-Control-Confirm") != action:
             return self.fail(403, "Explicit confirmation missing")
         if self.headers.get("Content-Length") != "0":
             return self.fail(400, "Body must be empty")
@@ -123,20 +125,57 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as err:
             return self.fail(400, str(err))
         with LOCK:
-            if time.monotonic() - LAST_SCAN[0] < 30:
-                return self.fail(429, "Rescan recently requested; check the library")
-            # Verify the matching ShadowMountPlus API before sending the action.
+            throttle = LAST_REPAIR if action == "repair-orbit" else LAST_SCAN
+            if time.monotonic() - throttle[0] < 45:
+                return self.fail(429, "Action recently requested; check status before retrying")
             try:
                 status, raw = downstream(ip, PORTS["shadow"], "/api/v1/version", {})
-                obj = json.loads(raw)
-                if status != 200 or obj.get("status") != 0 or obj.get("api_version") != 1:
-                    return self.fail(409, "ShadowMountPlus v1 API not verified")
+                info = json.loads(raw)
+                caps = info.get("capabilities", [])
+                if status != 200 or info.get("status") != 0 or info.get("api_version") != 1:
+                    return self.fail(409, "ShadowMountPlus API v1 not verified")
+                if action == "rescan":
+                    if "rescan" not in caps:
+                        return self.fail(409, "Rescan not supported by this ShadowMountPlus build")
+                    status, raw = downstream(ip, PORTS["shadow"], "/api/v1/scan", {"reset_attempts": False})
+                    result = json.loads(raw)
+                    if status != 200 or result.get("status") != 0:
+                        return self.fail(502, "Rescan failed: " + str(result.get("error", status)))
+                    throttle[0] = time.monotonic()
+                    return self.reply(200, json.dumps({"ok": True, "message": "Library rescan queued. Working payloads were not restarted."}).encode())
+
+                # Only repair the known Orbit Store image. Never infer or choose
+                # an arbitrary title path, and never mutate a registered game.
+                if not {"list_images", "list_games", "add_manual_source", "rescan"}.issubset(set(caps)):
+                    return self.fail(409, "Required ShadowMountPlus capabilities unavailable")
+                status, raw = downstream(ip, PORTS["shadow"], "/api/v1/games", {})
+                games = json.loads(raw)
+                if status != 200 or games.get("status") != 0:
+                    return self.fail(502, "Game inventory not available")
+                if any(item.get("title_id") == "PPSA99177" for item in games.get("games", [])):
+                    return self.reply(200, json.dumps({"ok": True, "skipped": True, "message": "Orbit Store already appears in the library; skipped registration."}).encode())
+                status, raw = downstream(ip, PORTS["shadow"], "/api/v1/images", {})
+                images = json.loads(raw)
+                if status != 200 or images.get("status") != 0:
+                    return self.fail(502, "Image inventory not available")
+                matches = [item.get("path") for item in images.get("images", [])
+                           if item.get("path") in ORBIT_IMAGE_PATHS
+                           and item.get("source_available", True) is not False
+                           and item.get("complete", True) is not False]
+                if len(matches) != 1:
+                    return self.fail(409, "Orbit image not uniquely detected in supported Homebrew paths; no changes made")
+                exact_path = matches[0]
+                status, raw = downstream(ip, PORTS["shadow"], "/api/v1/manual/add", {"path": exact_path})
+                added = json.loads(raw)
+                if status != 200 or added.get("status") != 0:
+                    return self.fail(502, "Orbit source registration failed: " + str(added.get("error", status)))
+                throttle[0] = time.monotonic()
                 status, raw = downstream(ip, PORTS["shadow"], "/api/v1/scan", {"reset_attempts": False})
-                obj = json.loads(raw)
-                if status != 200 or obj.get("status") != 0:
-                    return self.fail(502, "ShadowMountPlus scan failed: " + str(obj.get("error", status)))
+                scan = json.loads(raw)
+                if status != 200 or scan.get("status") != 0:
+                    return self.reply(207, json.dumps({"ok": False, "partial": True, "message": "Orbit source added, but rescan failed. Open ShadowMountPlus and rescan manually."}).encode())
                 LAST_SCAN[0] = time.monotonic()
-                return self.reply(200, json.dumps({"ok": True, "message": "Library rescan requested. No services restarted."}).encode())
+                return self.reply(200, json.dumps({"ok": True, "path": exact_path, "message": "Orbit source added and a library rescan queued. Check PS5 Home after the scan."}).encode())
             except Exception as err:
                 return self.fail(502, str(err))
 
