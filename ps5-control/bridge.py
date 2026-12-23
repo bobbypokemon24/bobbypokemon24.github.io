@@ -126,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(400, str(err))
         with LOCK:
             throttle = LAST_REPAIR if action == "repair-orbit" else LAST_SCAN
-            if time.monotonic() - throttle[0] < 45:
+            if throttle[0] > 0 and time.monotonic() - throttle[0] < 45:
                 return self.fail(429, "Action recently requested; check status before retrying")
             try:
                 status, raw = downstream(ip, PORTS["shadow"], "/api/v1/version", {})
