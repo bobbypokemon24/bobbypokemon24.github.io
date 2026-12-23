@@ -68,3 +68,24 @@ Added a **Rescan homebrew library** action. Only available from the local bridge
 Added a confirmed repair action to the localhost-only Android bridge. It reads ShadowMountPlus v1 capabilities, registered game inventory, and scanned image inventory. If Orbit Store PPSA99177 is already registered, it does nothing; if a single recognized /data/homebrew/PPSA99177.ffpkg (or /data/Homebrew/PPSA99177.ffpkg) source is seen and the title is missing, the action idempotently adds that exact source via `/api/v1/manual/add`, then requests one `/api/v1/scan` with `reset_attempts=false`. If status is unknown, it refuses to write. It does not download, overwrite, uninstall, restart payloads, or update firmware.
 
 The UI presents **Repair Orbit Store registration** separately from **Rescan homebrew library**, each requiring its own user confirmation. The bridge enforces local `127.0.0.1` access, same-origin requests, allowlisted endpoints, and throttling. LAN-binding mode remains read-only. A new GitHub Actions workflow runs Python safety tests and JavaScript syntax validation. These tests use mocked API responses; actual hardware testing is still required. Don't run repair until the real console inventory and registration state are confirmed.
+
+## v0.6: PS5 browser-native console mode (opt-in)
+
+Source: [console.html](console.html). **This is a separate interface from the GitHub Pages preview.** ShadowMountPlus 1.7beta13 documents a built-in override: when the file `/data/shadowmount/index.html` exists, it is served on the PS5 at `http://PS5-IP:10101/` instead of the bundled ShadowMountPlus web UI. The console-mode page uses relative same-origin HTTP requests to the documented ShadowMountPlus API, without the Android/Termux bridge.
+
+### Install carefully
+1. Ensure ShadowMountPlus is running and its original web UI works. Keep your PS5 on trusted local Wi-Fi; ShadowMountPlus's API is **not authenticated**.
+2. **Check whether `/data/shadowmount/index.html` already exists. If so, back it up first** (for example `index.html.previous`) via HEN Files. Do not overwrite an unknown customized page without preserving it.
+3. Download the repository file `ps5-control/console.html`, rename the downloaded copy to `index.html`, and place it in **`/data/shadowmount/`** via HEN Files. This installs only the web interface, not a payload or patch.
+4. Open **`http://192.168.1.42:10101/`** after HEN and ShadowMountPlus are running. If the browser caches the original page, refresh it.
+5. Run **Check what's already working**. The page probes ShadowMountPlus version, games, images and manual source inventory.
+6. Use **Rescan library** or **Repair Orbit registration** only when the checks show they are needed; each action requires separate confirmation. The repair rechecks registration before modifying the manual source list, and refuses to add a source when it cannot verify a unique supported Orbit image. The scanner may queue rather than immediately finish a rescan.
+
+### Restore
+To return to the original ShadowMountPlus web interface, **remove the newly placed `/data/shadowmount/index.html`**, or restore the backed-up prior `index.html` if one existed. If it is removed and there was no previous override, the bundled ShadowMountPlus interface should be served again. Do not remove or change `config.ini`, payloads, app databases, or system files.
+
+### Limitations
+- No firmware update, kstuff patching, automatic ELF installation, privileged HEN access or silent system changes.
+- This console-mode page uses the existing unprotected ShadowMountPlus same-origin API and inherits its lack of login. Do not use it on public/untrusted networks.
+- The UI source has been committed and a CI syntax-check job has been added. **Real-console testing and deployment to the PS5 have not been performed here.**
+- A GitHub Pages page cannot itself install this override on the console; transferring a copy through HEN Files remains a manual step.
