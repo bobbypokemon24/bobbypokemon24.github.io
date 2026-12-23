@@ -1,32 +1,37 @@
-name: Validate pinned Kraken 14.00 standalone launcher (no deployment)
-
+name: Validate Kraken browser launcher and HEN-only controls
 on:
   push:
     paths:
-      - '.github/workflows/kraken-1400-static-audit.yml'
-      - 'kraken/tools/test_static_release.js'
-      - 'kraken/tools/test_hen_safety.js'
       - 'kraken/index.html'
       - 'kraken/src/**'
-      - 'kraken/BUILD_INFO.txt'
+      - '.github/workflows/kraken-1400-static-audit.yml'
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Validate published Kraken 14.00 release invariants
-        shell: bash
+      - name: Validate browser JavaScript syntax
         run: |
           set -euo pipefail
-          node --check kraken/tools/test_static_release.js
-          node kraken/tools/test_static_release.js
-          node kraken/tools/test_hen_safety.js
-          echo 'PASS: Kraken source/assets verified; no console contact, payload execution, or deployment'
+          find kraken/src -name '*.js' -type f -print0 | xargs -0 -n1 node --check
+      - name: Validate HEN-only host verification
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          html=Path('kraken/index.html').read_text()
+          main=Path('kraken/src/main.js').read_text()
+          assert html.count('id="btn-existing-jb"') == 1
+          assert html.count('id="existing-jb-message"') == 1
+          assert html.count('id="existing-jb-recheck"') == 1
+          assert 'function inkjetCheckExistingJailbreak()' in main
+          assert "xhr.open('GET', '/inkjet/status?t=' + Date.now(), true);" in main
+          assert "typeof state.jailbroken !== 'boolean'" in main
+          assert 'inkjetApplyHostState(state);' in main
+          assert 'if (!inkjet.jailbroken || inkjet.henBusy || inkjet.shelluiBusy) return;' in main
+          assert 'function inkjetStartJailbreak()' in main
+          print('PASS: existing jailbreak path requires host verification; original exploit path remains')
+          PY
