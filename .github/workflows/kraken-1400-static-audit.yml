@@ -50,7 +50,9 @@ jobs:
           assert html.count('id="existing-jb-recheck"') == 1
           assert 'function inkjetCheckExistingJailbreak()' in main
           assert 'function inkjetOpenExistingHenWebUi()' in main
-          assert 'Use host-assisted HEN' in html
+          assert 'Already jailbroken? Load payloads' in html
+          assert 'Advanced options &amp; troubleshooting' in html
+          assert 'Kraken host-assisted HEN' in html
           assert 'id="existing-jb-message"' in html
           assert 'function inkjetOpenExistingHenWebUi()' in main
           assert "xhr.open('GET', '/inkjet/status?t=' + Date.now(), true);" in main
@@ -71,7 +73,8 @@ jobs:
           assert "inkjetRememberStageLock(name)" in main
           assert "previousStage === 'kstuff P3' && kind === 'hen'" in main
           assert "if (previousStage && !(previousStage === 'kstuff P3' && kind === 'hen'))" in main
-          assert "result UNKNOWN" in main
+          assert "Kstuff was requested." in main
+          assert "HEN was requested." in main
           assert 'function inkjetStartJailbreak()' in main
-          print('PASS: host verification, explicit localhost stages, and jailbreak code present')
+          print('PASS: simplified UI, host verification, local stages and jailbreak code present')
           PY
