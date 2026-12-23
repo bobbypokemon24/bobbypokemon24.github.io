@@ -650,17 +650,72 @@ function inkjetCheckExistingJailbreak() {
 
 function inkjetOpenExistingHenWebUi() {
   if (inkjet.running || inkjet.henBusy || inkjet.shelluiBusy) return;
-  const source = new URL('bootstrapper.elf', window.location.href).href;
-  if (source.indexOf('https://') !== 0) {
-    inkjetSetStatus('HEN-only requires a secure HTTPS payload URL.', 'err');
-    return;
-  }
+  const button = document.getElementById('existing-jb-recheck');
   const message = document.getElementById('existing-jb-message');
-  if (!window.confirm('Only proceed if Kraken\'s localhost HTTP URL-fetch ELF loader is already running, and HEN is not already active. This may crash the console. Send the verified AniketosHEN bootstrapper without rerunning jailbreak?')) return;
-  const target = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(source);
-  if (message) message.textContent = 'Navigating to localhost ELF loader. If your loader supports URL-fetch, it may download and start HEN. This does not verify HEN startup.';
-  inkjetSetStatus('Sending HEN URL to Kraken localhost loader by navigation. Check Toolbox on Home afterward.', 'busy');
-  window.location.assign(target);
+  if (button) button.disabled = true;
+  if (message) message.textContent = 'Checking for a compatible Kraken host bridge…';
+  inkjetSetStatus('Checking host bridge before requesting HEN…', 'busy');
+  const xhr = new XMLHttpRequest();
+  let finished = false;
+  function stop(reason) {
+    if (finished) return;
+    finished = true;
+    if (button) button.disabled = false;
+    if (message) message.textContent = reason;
+    inkjetSetStatus(reason, 'err');
+  }
+  try {
+    xhr.open('GET', '/inkjet/status?t=' + Date.now(), true);
+    xhr.timeout = 5000;
+    xhr.onload = function () {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        stop('No compatible host status endpoint. GitHub Pages cannot send raw ELF payloads to TCP 9021. No payload was sent.');
+        return;
+      }
+      let state;
+      try { state = JSON.parse(xhr.responseText); } catch (e) {
+        stop('Host returned invalid status. No payload was sent.');
+        return;
+      }
+      if (!state || typeof state.jailbroken !== 'boolean') {
+        stop('No compatible Kraken host state. No payload was sent.');
+        return;
+      }
+      if (state.hen_running || state.shellui || (state.hen_status &&
+          (state.hen_status.state === 'live' || state.hen_status.state === 'done'))) {
+        if (button) button.disabled = false;
+        if (message) message.textContent = 'HEN appears active already. Return to Home and check the Toolbox; no second HEN was injected.';
+        inkjetSetStatus('HEN already detected by host. No second injection.', 'ok');
+        return;
+      }
+      if (!state.jailbroken) {
+        stop('Host reports jailbreak not active. No payload was sent.');
+        return;
+      }
+      if (state.hen_status && ['sent', 'booting', 'stalled'].includes(state.hen_status.state)) {
+        stop('An earlier HEN attempt is not confirmed safe to repeat. No payload was sent. Restart before a new attempt.');
+        return;
+      }
+      if (!window.confirm('A compatible Kraken host reports the jailbreak is active. Request HEN startup? This is experimental on PS5 14.00 and may crash the console.')) {
+        if (button) button.disabled = false;
+        if (message) message.textContent = 'Cancelled. No payload was sent.';
+        inkjetSetStatus('HEN request cancelled.', '');
+        return;
+      }
+      finished = true;
+      if (button) button.disabled = false;
+      if (message) message.textContent = 'Requesting HEN through the confirmed host bridge. Check Home/Toolbox for actual startup.';
+      inkjet.jailbroken = true;
+      inkjetLoadHenHost();
+    };
+    xhr.onerror = function () {
+      stop('Static GitHub Pages cannot perform ELF injection. A compatible PS5-side host bridge is unavailable; no payload sent.');
+    };
+    xhr.ontimeout = function () { stop('Host status check timed out. No payload sent.'); };
+    xhr.send();
+  } catch (error) {
+    stop('Host bridge check unavailable: ' + String(error && error.message || error));
+  }
 }
 
 function inkjetInit() {
