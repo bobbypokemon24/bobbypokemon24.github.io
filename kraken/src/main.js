@@ -646,7 +646,7 @@ function inkjetCheckExistingJailbreak() {
   if (!panel) return;
   panel.hidden = false;
   inkjetUpdateStageStatus();
-  inkjetSetStatus('Already jailbroken: choose host-assisted HEN or one experimental local stage.', '');
+  inkjetSetStatus('Already jailbroken: load kstuff P3, then AniketosHEN. Skip anything already running.', '');
 }
 
 function inkjetOpenExistingHenWebUi() {
@@ -738,8 +738,10 @@ function inkjetUpdateStageStatus() {
   const element = document.getElementById('existing-jb-stage-status');
   const stage = inkjetReadStageLock();
   if (element) element.textContent = stage
-    ? 'Stage status: ' + stage + ' was requested in this tab; result UNKNOWN. Do not repeat it in this boot.'
-    : 'Stage status: no attempt recorded in this browser tab.';
+    ? (stage === 'kstuff P3'
+        ? 'Kstuff was requested. If the PS5 confirmed success, continue with Step 2. Otherwise stop.'
+        : 'HEN was requested. Check the Toolbox on PS5 Home; do not inject again this boot.')
+    : 'No payload attempts recorded in this browser tab.';
 }
 function inkjetResetStageLock() {
   if (!window.confirm('Only reset after a full PS5 restart. This does not undo a payload injection. Was the PS5 fully restarted?')) return;
@@ -768,10 +770,10 @@ function inkjetLocalPayloadStage(kind) {
     return;
   }
   const name = kind === 'kstuff' ? 'kstuff P3' : 'AniketosHEN';
-  if (previousStage === 'kstuff P3' && kind === 'hen') {
-    if (!window.confirm('Did kstuff P3 actually report successful initialization on the PS5? The browser cannot verify this. If not sure, CANCEL; do not inject HEN.')) return;
-  }
-  if (!window.confirm('Experimental PS5 14.00 ' + name + '. Requires a compatible local URL-fetch loader and correct prerequisites. An uncertain repeat can crash the console or cause data loss. Continue?')) return;
+  const prompt = (kind === 'hen')
+    ? 'Load AniketosHEN now? Only proceed if kstuff P3 has successfully initialized on this PS5 boot. Do not continue after an uncertain result or if HEN is already running.'
+    : 'Load kstuff P3 now? Use only once on a fresh PS5 jailbreak, and do not repeat after an uncertain result.';
+  if (!window.confirm(prompt)) return;
   // Mark *before* navigation: failure to render a page is not proof of failure.
   inkjetRememberStageLock(name);
   inkjetUpdateStageStatus();
