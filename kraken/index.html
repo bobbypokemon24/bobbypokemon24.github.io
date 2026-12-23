@@ -133,14 +133,19 @@
       <div id="actions">
         <button id="btn-jailbreak" type="button" autofocus>Jailbreak</button>
         <button id="btn-hen" type="button" hidden disabled>Load HEN</button>
-        <button id="btn-existing-jb" type="button">Already have ★Debug Settings (HEN only)</button>
+        <button id="btn-existing-jb" type="button">Already have ★Debug Settings?</button>
       </div>
       <div id="existing-jb-help" hidden role="status" aria-live="polite"
         style="margin-top:12px;border:1px solid #8b7748;border-radius:6px;padding:12px;color:#ffe6b5;font:13px/1.5 system-ui,sans-serif">
-        <strong>HEN-only loader</strong>
-        <div id="existing-jb-message">This uses the existing PS5 ELF loader on localhost:9021 to load HEN, without running the jailbreak again.</div>
-        <p style="margin:7px 0 0">★Debug Settings alone does not guarantee that the ELF loader is still active. Press the button only when your existing jailbreak/loader is running. If HEN is already active, do not reload unnecessarily.</p>
-        <button id="existing-jb-recheck" type="button" style="margin-top:8px;padding:8px 12px">Try loading HEN again</button>
+        <strong>Existing jailbreak / HEN controls</strong>
+        <div id="existing-jb-message">Kraken's ELF loader uses raw TCP on 9021; a static website cannot send an ELF through it. ★Debug Settings by itself does not mean HEN is running.</div>
+        <p style="margin:8px 0">If AniketosHEN is already running, enter your PS5's local IP address to open its web controls (port 5055). You can find the IP under PS5 Settings → Network → Connection Status.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="existing-ps5-ip" type="text" inputmode="decimal" maxlength="15" placeholder="192.168.1.123"
+            aria-label="PS5 local IPv4 address" style="padding:8px;border:1px solid #65788b;border-radius:5px;background:#141d24;color:white;font:14px monospace;max-width:180px" />
+          <button id="existing-jb-recheck" type="button" style="padding:8px 12px">Open HEN web controls</button>
+        </div>
+        <p style="margin:8px 0 0">If HEN is not running, use a compatible LAN payload sender / upstream Kraken <code>host.py</code> to send the kstuff and HEN ELF files over TCP 9021. This page cannot replace that sender.</p>
       </div>
       <div id="payloads" hidden></div>
     </div>
