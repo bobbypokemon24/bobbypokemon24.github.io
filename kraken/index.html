@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <title>Kraken / Inkjet 1.1-alpha — PS5 14.00–14.10 Standalone</title>
+    <title>Inkjet — PS5 14.00–14.10 Jailbreak Launcher</title>
     <style>
       html,
       body {
@@ -123,42 +123,18 @@
         background-color: #131416;
         color: #c1c2c5;
       }
-      #status.warn { color:#ffd28b; }
     </style>
   </head>
   <body>
     <div id="inkjet">
       <div class="brand">INKJET</div>
       <div class="sub">Kraken Jailbreak Chain · PS5 14.00–14.10</div>
-      <section role="alert" aria-label="Experimental firmware warning" style="margin:12px 0;padding:13px 15px;border:2px solid #d99b4c;border-radius:9px;background:#322519;color:#ffe6bf;font:13px/1.5 system-ui,sans-serif">
-  <strong>WARNING — INKJET 1.1 ALPHA. BACK UP YOUR SAVES BEFORE USING.</strong>
-  Community testers report PS5 14.00 / 14.10 entering Safe Mode after shutdown or crashes, sometimes requiring a system reinstall that deletes all user data. The cause is unresolved. Avoid Rest Mode, unplugging or hard shutdown while HEN is active. No jailbreak or HEN run starts automatically on this site. The optional experimental kstuff-ng is NOT auto-loaded.
-  <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/issues/5" style="color:#9bdeff">Known data-loss issue</a>
-  · <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak/releases/tag/v1.1.0" style="color:#9bdeff">Release notes</a>
-</section>
       <div id="status">Ready — press Jailbreak to start the probe.</div>
       <div id="actions">
         <button id="btn-jailbreak" type="button" autofocus>Jailbreak</button>
         <button id="btn-hen" type="button" hidden disabled>Load HEN</button>
-        <button id="btn-existing-jb" type="button">Already have ★Debug Settings (HEN only)</button>
       </div>
       <div id="payloads" hidden></div>
-      <section id="hen-guide" hidden role="status" aria-live="polite"
-        style="border:1px solid #d29d56;border-radius:8px;padding:12px;margin:12px 0;color:#ffe9c9;background:#2f251b;font:13px/1.5 system-ui,sans-serif">
-        <strong>HEN handoff: check the result before retrying</strong>
-        <p id="hen-diagnostic-detail">No HEN handoff attempted in this session.</p>
-        <div id="hen-observation-controls" style="margin:10px 0">
-          <button type="button" id="hen-confirm-visible">I see AniketosHEN on Home</button>
-          <button type="button" id="hen-confirm-missing">I checked; Toolbox not visible</button>
-        </div>
-        <p id="hen-observation-result">No device observation recorded for this session.</p>
-        <p>After any uncertain result, check the Home screen for Toolbox. A browser/network error does NOT prove that the HEN payload was not received.</p>
-        <a id="hen-direct-link" hidden rel="noreferrer" style="color:#9fdcff"
-           href="#hen-direct-disabled">Optional direct loader navigation (advanced; one manual attempt)</a>
-        <p>Only use the direct link on the PS5 itself, and only after checking HEN is not already active.
-           It opens the console's local HTTP loader instead of an XHR request. The Guide might block this navigation.
-           HEN remains experimental and has unresolved Safe Mode/data-loss reports.</p>
-      </section>
     </div>
     <pre id="console"></pre>
     <!-- POC plan selection. payload.js is the clean base chain; probes are
@@ -445,9 +421,6 @@
       window.APNG_PROBE = false;
       window.APNG_GROOM = false;
       window.INKJET_UI = true;
-window.AUTO_JAILBREAK = false;
-window.HEN_AUTO_LOAD = false;
-window.HEN_AUTOLOAD_URL = 'https://bobbypokemon24.github.io/kraken/bootstrapper.elf';
       (function () {
         const q = new URLSearchParams(window.location.search);
         if (typeof window.AUTO_JAILBREAK === 'undefined') {

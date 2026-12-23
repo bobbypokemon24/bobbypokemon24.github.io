@@ -353,135 +353,64 @@ function inkjetHenFailed(message) {
   inkjetSetStatus(message, 'err');
 }
 
-// Static GitHub Pages edition: a response error can be an opaque CORS/
-// browser failure even if the PS5 loader received the request. NEVER silently
-// resend a side-effecting HEN bootstrapper load.
-function inkjetHenUnverified(message) {
-  // The response can fail after successful delivery. Distinguish UNKNOWN
-  // from a confirmed HEN failure, and require checking Home before resending.
-  inkjetSetHenBusy(false);
-  if (inkjet.henBtn) {
-    inkjet.henBtn.disabled = true;
-    inkjet.henBtn.textContent = 'Check Home first';
-  }
-  inkjetSetStatus(message, 'warn');
-}
+function inkjetLoadHenUrl(url) {
+  let tries = 0;
+  inkjetSetHenBusy(true);
+  inkjetSetStatus('Loading HEN — downloading bootstrapper on console… please wait.', 'busy');
 
-function inkjetObserveHenVisible() {
-  // Only a user observation; this callback never triggers any network load.
-  inkjet.henUserConfirmed = true;
-  inkjetSetHenBusy(false);
-  if (inkjet.henBtn) {
-    inkjet.henBtn.disabled = true;
-    inkjet.henBtn.textContent = 'HEN visible — no reload needed';
+  function report(data) {
+    inkjetReport('HEN_PULL', data);
   }
-  inkjetSetStatus('AniketosHEN visible on Home (confirmed by you). No further loading needed.', 'ok');
-  inkjetHenHandoffDetail('AniketosHEN is visible on Home, as you reported. A previous browser error was not proof of failure.', '', false);
-  const result = document.getElementById('hen-observation-result');
-  if (result) result.textContent = 'Device observation: HEN visible (user-confirmed, not remotely verified).';
-}
 
-function inkjetObserveHenMissing() {
-  // Absence of a visible Toolbox does not prove HEN is inactive.
-  inkjet.henUserConfirmed = false;
-  if (inkjet.henBtn) {
-    // Never unlock a second HEN send while the first is still pending.
-    inkjet.henBtn.disabled = inkjet.henBusy || !inkjet.jailbroken;
-    inkjet.henBtn.textContent = inkjet.henBusy ? 'HEN request pending — check Home' : 'Load HEN (manual retry)';
-  }
-  inkjetSetStatus('Toolbox not visible (your observation). HEN runtime status is still unknown; a retry is optional and risky.', 'warn');
-  const result = document.getElementById('hen-observation-result');
-  if (result) result.textContent = 'Device observation: Toolbox not visible. This does not prove the HEN payload failed.';
-}
-
-function inkjetHenHandoffDetail(message, url, offerDirect) {
-  const panel = document.getElementById('hen-guide');
-  const detail = document.getElementById('hen-diagnostic-detail');
-  const link = document.getElementById('hen-direct-link');
-  if (panel) panel.hidden = false;
-  if (detail) detail.textContent = String(message);
-  if (link) {
-    link.hidden = !offerDirect;
-    if (offerDirect) {
-      link.href = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(url);
-    } else {
-      link.removeAttribute('href');
+  function attempt() {
+    tries++;
+    let settled = false;
+    try {
+      const xhr = new XMLHttpRequest();
+      const target = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(url) + '&t=' + Date.now();
+      xhr.open('GET', target, true);
+      xhr.timeout = 120000;
+      xhr.onload = function () {
+        if (settled) return;
+        settled = true;
+        const txt = String(xhr.responseText || '');
+        const done = txt.indexOf('boot step: done') >= 0;
+        const welcome = txt.indexOf('welcome to AniketosHEN') >= 0;
+        report(`tries=${tries}|status=${xhr.status}|len=${txt.length}|done=${done ? 1 : 0}|welcome=${welcome ? 1 : 0}`);
+        if (welcome || done) {
+          inkjetSetHenReady('HEN is up — welcome to AniketosHEN. Press Reload HEN to reload without re-jailbreaking.');
+        } else if (xhr.status >= 200 && xhr.status < 300) {
+          inkjetSetHenBusy(false);
+          inkjetSetStatus('Bootstrapper sent — if HEN does not appear, press Load HEN / Reload HEN to retry.', 'busy');
+        } else {
+          inkjetHenFailed(`Load HEN returned HTTP ${xhr.status}. Press Load HEN to retry.`);
+        }
+      };
+      xhr.onerror = function () {
+        if (settled) return;
+        settled = true;
+        if (tries < 20) {
+          setTimeout(attempt, 600);
+          return;
+        }
+        report(`tries=${tries}|status=error`);
+        inkjetHenFailed('Load HEN failed to reach socksrv :9021. Press Load HEN to retry.');
+      };
+      xhr.ontimeout = function () {
+        if (settled) return;
+        settled = true;
+        const txt = String(xhr.responseText || '');
+        const done = txt.indexOf('boot step: done') >= 0;
+        report(`tries=${tries}|status=timeout|len=${txt.length}|done=${done ? 1 : 0}`);
+        inkjetHenFailed('Load HEN timed out. Press Load HEN to retry.');
+      };
+      xhr.send();
+    } catch (error) {
+      inkjetHenFailed('Load HEN error: ' + String((error && error.message) || error));
     }
   }
-}
 
-function inkjetLoadHenUrl(url) {
-  if (inkjet.henBusy || inkjet.henUserConfirmed) return;
-  inkjetSetHenBusy(true);
-  inkjetHenHandoffDetail('One HEN request has been initiated. Check Home for the Toolbox; do not send again based only on the browser result.', url, false);
-  inkjetSetStatus('HEN handoff requested once. Do not press Load HEN again until you check Home.', 'busy');
-  let settled = false;
-  const target = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(url) + '&t=' + Date.now();
-  try {
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', target, true);
-    xhr.timeout = 120000;
-    xhr.onload = function () {
-      if (settled || inkjet.henUserConfirmed) return;
-      settled = true;
-      const text = String(xhr.responseText || '');
-      const bootDone = text.indexOf('boot step: done') >= 0;
-      const welcome = text.toLowerCase().indexOf('welcome to aniketoshen') >= 0;
-      inkjetReport('HEN_PULL', 'single=1|outcome=response|http=' + xhr.status +
-        '|body=' + text.length + '|boot=' + (bootDone ? 1 : 0) + '|welcome=' + (welcome ? 1 : 0));
-      if (bootDone || welcome) {
-        inkjetSetHenReady('HEN startup marker received from loader. Return to Home to check Toolbox.');
-        if (inkjet.henBtn) {
-          inkjet.henBtn.disabled = true;
-          inkjet.henBtn.textContent = 'Check Toolbox on Home';
-        }
-        inkjetHenHandoffDetail('The loader response contained a HEN startup marker. Console Toolbox is still unverified until you see it on Home. Select I see AniketosHEN after checking.', url, false);
-      } else {
-        inkjetHenUnverified('HEN response unverified (HTTP ' + xhr.status + '). Check Home before another request.');
-        inkjetHenHandoffDetail('Loader HTTP ' + xhr.status + ' returned without a HEN startup marker. This does not establish whether HEN ran. Do not automatically retry.', url, true);
-      }
-    };
-    xhr.onerror = function () {
-      if (settled || inkjet.henUserConfirmed) return;
-      settled = true;
-      inkjetReport('HEN_PULL', 'single=1|outcome=browser-error');
-      inkjetHenUnverified('HEN response unverified: browser/network error. The loader may have received the request.');
-      inkjetHenHandoffDetail('Browser error. HTTPS-to-local-HTTP, access controls, or loader connectivity may be involved. The request might already have reached the PS5. Check Home before using the optional direct link.', url, true);
-    };
-    xhr.ontimeout = function () {
-      if (settled || inkjet.henUserConfirmed) return;
-      settled = true;
-      inkjetReport('HEN_PULL', 'single=1|outcome=timeout');
-      inkjetHenUnverified('HEN response unverified: timeout. The payload may have reached your console.');
-      inkjetHenHandoffDetail('No completed browser response before timeout. The payload might still be executing or waiting for Home. Check the console before retrying.', url, true);
-    };
-    xhr.send();
-  } catch (error) {
-    if (settled || inkjet.henUserConfirmed) return;
-    settled = true;
-    inkjetHenUnverified('HEN result unknown: browser could not confirm whether the request was sent.');
-    inkjetHenHandoffDetail('Browser raised ' + String((error && error.name) || 'an error') +
-      ' before the outcome could be confirmed. Check Home first. No automatic fallback will run.', url, true);
-  }
-}
-
-function inkjetUseExistingJailbreak() {
-  if (inkjet.running || inkjet.henBusy) return;
-  // Manual user observation of Debug Settings, not network proof of 9021.
-  inkjet.jailbroken = true;
-  if (inkjet.jailbreakBtn) {
-    inkjet.jailbreakBtn.disabled = true;
-    inkjet.jailbreakBtn.textContent = 'Jailbreak reported active';
-  }
-  if (inkjet.henBtn) {
-    inkjet.henBtn.hidden = false;
-    inkjet.henBtn.disabled = false;
-    inkjet.henBtn.textContent = 'Load HEN (manual)';
-  }
-  const button = document.getElementById('btn-existing-jb');
-  if (button) button.disabled = true;
-  inkjetSetStatus('Existing Debug Settings acknowledged (user report). No exploit rerun. HEN/port 9021 still unverified.', 'busy');
-  inkjetHenHandoffDetail('You reported Debug Settings are visible. If AniketosHEN is also visible, confirm it here instead of loading HEN again.', '', false);
+  attempt();
 }
 
 function inkjetPollHenHost() {
@@ -552,13 +481,14 @@ function inkjetAutoCloseGuide() {
 
 function inkjetLoadHenHost() {
   inkjetSetHenBusy(true);
-  inkjetSetStatus('Requesting HEN bootstrapper from host… after it is sent, back out to Home so the Toolbox can load.', 'busy');
+  inkjetSetStatus('Requesting HEN — User’s Guide will try to close itself; if it stays open, back out to Home.', 'busy');
   try {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/beacon/HEN_LOAD', true);
     xhr.setRequestHeader('Content-Type', 'text/plain');
     xhr.onload = function () {
       inkjetPollHenHost();
+      inkjetAutoCloseGuide();
     };
     xhr.onerror = function () {
       inkjetHenFailed('Could not request HEN from host. Press Load HEN to retry.');
@@ -570,7 +500,7 @@ function inkjetLoadHenHost() {
 }
 
 function inkjetLoadHen() {
-  if (!inkjet.jailbroken || inkjet.henBusy) return;
+  if (!inkjet.jailbroken || inkjet.henBusy || inkjet.shelluiBusy) return;
   if (globalThis.HEN_AUTOLOAD_URL) {
     inkjetLoadHenUrl(globalThis.HEN_AUTOLOAD_URL);
   } else {
@@ -706,30 +636,25 @@ async function inkjetStartJailbreak() {
 }
 
 function inkjetInit() {
+  window.addEventListener('pagehide', function () { inkjetReport('GUIDE_CLOSED', 'pagehide'); });
+  window.addEventListener('beforeunload', function () { inkjetReport('GUIDE_CLOSED', 'beforeunload'); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') inkjetReport('GUIDE_AWAY', 'hidden');
+  });
   inkjet.status = document.getElementById('status');
   inkjet.jailbreakBtn = document.getElementById('btn-jailbreak');
   inkjet.henBtn = document.getElementById('btn-hen');
   inkjet.payloads = document.getElementById('payloads');
   if (inkjet.jailbreakBtn) inkjet.jailbreakBtn.addEventListener('click', inkjetStartJailbreak);
   if (inkjet.henBtn) inkjet.henBtn.addEventListener('click', inkjetLoadHen);
-  const existingButton = document.getElementById('btn-existing-jb');
-  if (existingButton) existingButton.addEventListener('click', inkjetUseExistingJailbreak);
-  const henVisible = document.getElementById('hen-confirm-visible');
-  if (henVisible) henVisible.addEventListener('click', inkjetObserveHenVisible);
-  const henMissing = document.getElementById('hen-confirm-missing');
-  if (henMissing) henMissing.addEventListener('click', inkjetObserveHenMissing);
-  if (globalThis.HEN_AUTOLOAD_URL) {
-    inkjetSetStatus('Standalone GitHub Pages mode: use Jailbreak only if needed, or select Already have Debug Settings. HEN never autoloads.', '');
-  } else {
-    inkjetRefreshState().then(() => {
-      if (globalThis.AUTO_JAILBREAK === true && !inkjet.jailbroken) {
-        setTimeout(inkjetStartJailbreak, 50);
-      } else if (globalThis.HEN_AUTO_LOAD === true && inkjet.jailbroken && !inkjet.henBusy && !(inkjet.hostState && inkjet.hostState.shellui)) {
-        setTimeout(inkjetLoadHen, 50);
-      }
-    });
-    inkjet.stateTimer = setInterval(inkjetRefreshState, 4000);
-  }
+  inkjetRefreshState().then(() => {
+    if (globalThis.AUTO_JAILBREAK === true && !inkjet.jailbroken) {
+      setTimeout(inkjetStartJailbreak, 50);
+    } else if (globalThis.HEN_AUTO_LOAD === true && inkjet.jailbroken && !inkjet.henBusy && !(inkjet.hostState && inkjet.hostState.shellui)) {
+      setTimeout(inkjetLoadHen, 50);
+    }
+  });
+  inkjet.stateTimer = setInterval(inkjetRefreshState, 4000);
 }
 
 if (document.readyState === 'loading') {
