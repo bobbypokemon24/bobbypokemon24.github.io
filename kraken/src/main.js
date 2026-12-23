@@ -718,6 +718,32 @@ function inkjetOpenExistingHenWebUi() {
   }
 }
 
+// A standalone static GitHub Pages document cannot speak raw TCP, but probe757
+// may expose a native HTTP URL-fetch endpoint. This is an explicit, ONE-STAGE
+// navigation, never an automatic chained HEN operation.
+function inkjetLocalPayloadStage(kind) {
+  if (inkjet.running || inkjet.henBusy || inkjet.shelluiBusy) return;
+  const sources = {
+    kstuff: 'https://raw.githubusercontent.com/MotoSquid/PS5-Kraken-Jailbreak/c61f6c5daa5bfc9ac80698b41afa15e2d5977fde/artifacts/kstuff/kstuff-ng-14.00-notf-fpkgp2-p3.elf',
+    hen: new URL('bootstrapper.elf', window.location.href).href
+  };
+  const source = sources[kind];
+  if (!source || !source.startsWith('https://')) {
+    inkjetSetStatus('Payload URL is unavailable; nothing sent.', 'err');
+    return;
+  }
+  const name = kind === 'kstuff' ? 'kstuff P3' : 'AniketosHEN';
+  const prompt = 'PS5 firmware 14.00 experimental ' + name +
+    ' via localhost URL-fetch. Only use on a fresh, already-jailbroken session ' +
+    'with the appropriate prerequisites. Do NOT repeat an uncertain injection. ' +
+    'This can crash the PS5 or cause data loss. Proceed?';
+  if (!window.confirm(prompt)) return;
+  const target = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(source);
+  inkjetSetStatus('Navigating to localhost loader for ' + name +
+    '. No success can be confirmed by this webpage.', 'busy');
+  window.location.assign(target);
+}
+
 function inkjetInit() {
   window.addEventListener('pagehide', function () { inkjetReport('GUIDE_CLOSED', 'pagehide'); });
   window.addEventListener('beforeunload', function () { inkjetReport('GUIDE_CLOSED', 'beforeunload'); });
@@ -732,6 +758,10 @@ function inkjetInit() {
   const existingRecheck = document.getElementById('existing-jb-recheck');
   if (existingBtn) existingBtn.addEventListener('click', inkjetCheckExistingJailbreak);
   if (existingRecheck) existingRecheck.addEventListener('click', inkjetOpenExistingHenWebUi);
+  const kstuffStage = document.getElementById('existing-jb-kstuff');
+  const henStage = document.getElementById('existing-jb-hen');
+  if (kstuffStage) kstuffStage.addEventListener('click', function () { inkjetLocalPayloadStage('kstuff'); });
+  if (henStage) henStage.addEventListener('click', function () { inkjetLocalPayloadStage('hen'); });
   if (inkjet.jailbreakBtn) inkjet.jailbreakBtn.addEventListener('click', inkjetStartJailbreak);
   if (inkjet.henBtn) inkjet.henBtn.addEventListener('click', inkjetLoadHen);
   inkjetRefreshState().then(() => {
