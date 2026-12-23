@@ -36,8 +36,14 @@ class Handler(BaseHTTPRequestHandler):
         service = tokens[2]
         endpoint = "/" + tokens[3]
         allowed_text = {"/data/kstuff_p3.log", "/data/shadowmount/config.ini", "/data/shadowmount/debug.log"}
+        allowed_dirs = {"/data/homebrew", "/data/Homebrew"}
         params = parse_qs(parsed.query)
-        if service == "hen" and endpoint == "/api/v1/files/text":
+        if service == "hen" and endpoint == "/api/v1/files/list":
+            names = params.get("path", [])
+            if len(names) != 1 or names[0] not in allowed_dirs:
+                return self.reply(403, b'{"error":"Directory not allowed"}')
+            endpoint += "?" + urlencode({"path": names[0]})
+        elif service == "hen" and endpoint == "/api/v1/files/text":
             names = params.get("path", [])
             if len(names) != 1 or names[0] not in allowed_text:
                 return self.reply(403, b'{"error":"File not allowed"}')
