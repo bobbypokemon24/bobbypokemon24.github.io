@@ -752,8 +752,9 @@ function inkjetResetStageLock() {
 function inkjetLocalPayloadStage(kind) {
   if (inkjet.running || inkjet.henBusy || inkjet.shelluiBusy) return;
   if (kind !== 'kstuff' && kind !== 'hen') return;
-  if (inkjetReadStageLock()) {
-    inkjetSetStatus('A payload handoff is already recorded in this tab. Do not retry in an uncertain session.', 'err');
+  const previousStage = inkjetReadStageLock();
+  if (previousStage && !(previousStage === 'kstuff P3' && kind === 'hen')) {
+    inkjetSetStatus('This stage was already requested, or HEN was already attempted. No duplicate injection allowed.', 'err');
     inkjetUpdateStageStatus();
     return;
   }
@@ -767,7 +768,10 @@ function inkjetLocalPayloadStage(kind) {
     return;
   }
   const name = kind === 'kstuff' ? 'kstuff P3' : 'AniketosHEN';
-  if (!window.confirm('Experimental PS5 14.00 ' + name + '. Requires a compatible local URL-fetch loader and correct prerequisites. Only run on a fresh session; a repeat injection can crash the console or cause data loss. Continue?')) return;
+  if (previousStage === 'kstuff P3' && kind === 'hen') {
+    if (!window.confirm('Did kstuff P3 actually report successful initialization on the PS5? The browser cannot verify this. If not sure, CANCEL; do not inject HEN.')) return;
+  }
+  if (!window.confirm('Experimental PS5 14.00 ' + name + '. Requires a compatible local URL-fetch loader and correct prerequisites. An uncertain repeat can crash the console or cause data loss. Continue?')) return;
   // Mark *before* navigation: failure to render a page is not proof of failure.
   inkjetRememberStageLock(name);
   inkjetUpdateStageStatus();
