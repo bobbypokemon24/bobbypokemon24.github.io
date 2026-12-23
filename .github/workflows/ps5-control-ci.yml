@@ -1,0 +1,33 @@
+name: PS5 Control Center safety tests
+on:
+  push:
+    paths:
+      - 'ps5-control/**'
+      - '.github/workflows/ps5-control-ci.yml'
+  pull_request:
+    paths:
+      - 'ps5-control/**'
+      - '.github/workflows/ps5-control-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python syntax
+        run: python3 -m py_compile ps5-control/bridge.py ps5-control/test_bridge.py
+      - name: Bridge safety regression tests
+        run: cd ps5-control && python3 -m unittest -v test_bridge
+      - name: JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path("ps5-control/index.html").read_text()
+          assert s.count("<script>") == 1 and s.count("</script>") == 1
+          js = s.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/ps5-control-ui.js").write_text(js)
+          PY
+          node --check /tmp/ps5-control-ui.js
