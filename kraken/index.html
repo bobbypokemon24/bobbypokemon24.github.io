@@ -138,10 +138,17 @@
       <div id="existing-jb-help" hidden role="status" aria-live="polite"
         style="margin-top:12px;border:1px solid #8b7748;border-radius:6px;padding:12px;color:#ffe6b5;font:13px/1.5 system-ui,sans-serif">
         <strong>Already jailbroken — finish HEN setup</strong>
-        <p style="margin:8px 0">Checks whether this page has a compatible Kraken host bridge. With a verified bridge it can request HEN and show its reported status. Static GitHub Pages alone <strong>cannot</strong> inject raw ELF bytes into port 9021 or reliably start kstuff and HEN together.</p>
-        <p style="margin:8px 0">Your previous PS5 14.00 session loaded kstuff P3 but AniketosHEN timed out. If HEN was already attempted in this boot, do not inject it again. This option will not silently repeat kstuff.</p>
-        <button id="existing-jb-recheck" type="button" style="padding:10px 14px;border:1px solid #4d8a57;border-radius:6px;background:#1c3a24;color:#d8ffd9;font-weight:bold">Check bridge &amp; load HEN</button>
-        <p id="existing-jb-message" style="margin:8px 0 0" role="status" aria-live="polite">Only the compatible host bridge can request the full HEN loader from this page. The existing localhost URL-fetch option is experimental and not a validated full setup.</p>
+        <p style="margin:8px 0">For an already-jailbroken PS5 14.00. Choose the host-assisted path if available, or use Kraken probe757's experimental localhost URL-fetch loader. This page cannot send raw TCP ELF bytes itself.</p>
+        <p style="margin:8px 0"><strong>Never repeat kstuff or HEN in the same boot if it might already be running.</strong> A failed or timed-out transfer requires a new clean session before retrying. The experimental 14.00 chain can crash or cause data loss.</p>
+        <button id="existing-jb-recheck" type="button" style="padding:10px 14px;border:1px solid #4d8a57;border-radius:6px;background:#1c3a24;color:#d8ffd9;font-weight:bold">Use host-assisted HEN</button>
+        <p id="existing-jb-message" style="margin:8px 0 0" role="status" aria-live="polite">Host-assisted HEN needs an active Kraken host bridge; GitHub Pages itself cannot provide one.</p>
+        <div style="border-top:1px solid #5a5c62;margin-top:12px;padding-top:12px">
+          <strong>PS5-only experimental localhost loader</strong>
+          <p style="margin:8px 0">Use only when Kraken probe757 exposes HTTP URL-fetch at <code>127.0.0.1:9021</code>. Each button navigates to the loader; return to this page for the next stage. No on-page success verification is possible.</p>
+          <button id="existing-jb-kstuff" type="button" style="padding:10px 14px;border:1px solid #8b7748;border-radius:6px;background:#443822;color:#ffe6b5;font-weight:bold;margin:4px">1 · Load kstuff P3</button>
+          <button id="existing-jb-hen" type="button" style="padding:10px 14px;border:1px solid #4d8a57;border-radius:6px;background:#1c3a24;color:#d8ffd9;font-weight:bold;margin:4px">2 · Load AniketosHEN</button>
+          <p style="margin:8px 0">Only press step 2 after kstuff reports successful initialization; skip step 1 if kstuff is already active. Browser navigation cannot prove success or safely automate both stages.</p>
+        </div>
         <p style="margin:8px 0 0"><a href="hen-loader.html" style="color:#7ee0ff">Alternative: HEN-only Termux instructions</a></p>
       </div>
       <div id="payloads" hidden></div>
