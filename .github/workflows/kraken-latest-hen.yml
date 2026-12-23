@@ -1,4 +1,5 @@
 name: Sync latest verified Kraken HEN bootstrapper
+# Reinstall verified 14.00 ELF for the explicitly requested HEN-only static loader.
 on:
   push:
     paths:
