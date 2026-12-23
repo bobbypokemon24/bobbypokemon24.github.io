@@ -133,6 +133,14 @@
       <div id="actions">
         <button id="btn-jailbreak" type="button" autofocus>Jailbreak</button>
         <button id="btn-hen" type="button" hidden disabled>Load HEN</button>
+        <button id="btn-existing-jb" type="button">Already have ★Debug Settings (HEN only)</button>
+      </div>
+      <div id="existing-jb-help" hidden role="status" aria-live="polite"
+        style="margin-top:12px;border:1px solid #8b7748;border-radius:6px;padding:12px;color:#ffe6b5;font:13px/1.5 system-ui,sans-serif">
+        <strong>HEN-only verification</strong>
+        <div id="existing-jb-message">Checking whether a compatible jailbreak host is active.</div>
+        <p style="margin:7px 0 0">★Debug Settings alone does not verify that the ELF loader is running. This option never runs the jailbreak again.</p>
+        <button id="existing-jb-recheck" type="button" style="margin-top:8px;padding:8px 12px">Check host again</button>
       </div>
       <div id="payloads" hidden></div>
     </div>
