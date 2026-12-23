@@ -1,0 +1,60 @@
+name: Mirror exact upstream Kraken browser launcher
+
+on:
+  push:
+    paths:
+      - '.github/workflows/kraken-exact-upstream.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kraken-exact-upstream
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Clone latest upstream Kraken
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/MotoSquid/PS5-Kraken-Jailbreak.git "$RUNNER_TEMP/upstream"
+          git -C "$RUNNER_TEMP/upstream" rev-parse HEAD
+          test -f "$RUNNER_TEMP/upstream/document/en/ps5/index.html"
+      - name: Replace site folder with exact upstream web files
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf kraken
+          mkdir -p kraken
+          cp -a "$RUNNER_TEMP/upstream/document/en/ps5/." kraken/
+          diff -qr "$RUNNER_TEMP/upstream/document/en/ps5" kraken
+          node --check kraken/src/main.js
+          node --check kraken/src/poc/payload.probe757.js
+          node --check kraken/src/poc/payload.probe1410.js
+          test ! -e kraken/BUILD_INFO.txt
+          test ! -e kraken/bootstrapper.elf
+          test ! -e kraken/UPSTREAM-HEN-INFO.txt
+          ! grep -q 'btn-existing-jb' kraken/index.html
+          echo 'PASS: exact upstream browser tree; no local overrides'
+      - name: Publish exact upstream browser tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A kraken
+          if git diff --cached --quiet; then
+            echo 'kraken/ already identical to upstream browser folder'
+          else
+            git commit -m 'Mirror exact upstream Kraken Inkjet web launcher without modifications'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
