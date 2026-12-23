@@ -1,0 +1,71 @@
+name: Sync latest verified Kraken HEN bootstrapper
+on:
+  push:
+    paths:
+      - '.github/workflows/kraken-latest-hen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kraken-latest-hen
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Fetch and validate latest pinned upstream HEN
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream_sha=c61f6c5daa5bfc9ac80698b41afa15e2d5977fde
+          artifact='artifacts/aniketoshen-1400/bootstrapper.elf.lzma'
+          url="https://raw.githubusercontent.com/MotoSquid/PS5-Kraken-Jailbreak/${upstream_sha}/${artifact}"
+          curl --fail --location --retry 3 "$url" -o "$RUNNER_TEMP/bootstrapper.elf.lzma"
+          test "$(git hash-object "$RUNNER_TEMP/bootstrapper.elf.lzma")" = '5ce707f721639c6e1ec8b36882011007072720e5'
+          test "$(sha256sum "$RUNNER_TEMP/bootstrapper.elf.lzma" | awk '{print $1}')" = '8ab044db0a5e0070859c6f6ffeac5622d914f8d57ecff4a283a0d0718f6535a9'
+          xz --format=lzma --decompress --stdout "$RUNNER_TEMP/bootstrapper.elf.lzma" > "$RUNNER_TEMP/bootstrapper.elf"
+          test "$(wc -c < "$RUNNER_TEMP/bootstrapper.elf" | tr -d '[:space:]')" = '43385608'
+          echo '69f77b5a34a3fcfa4a99031ac3c578a04b923762  '"$RUNNER_TEMP/bootstrapper.elf" | sha1sum -c
+          echo '9649e776996b52f683e9529be6c2aadd2813a4659d31de5ad98b6b33867604ea  '"$RUNNER_TEMP/bootstrapper.elf" | sha256sum -c
+          readelf -h "$RUNNER_TEMP/bootstrapper.elf" | grep -Eq 'Class:[[:space:]]*ELF64'
+          readelf -h "$RUNNER_TEMP/bootstrapper.elf" | grep -Eq 'Machine:[[:space:]]*Advanced Micro Devices X86-64'
+          cp "$RUNNER_TEMP/bootstrapper.elf" kraken/bootstrapper.elf
+          {
+            echo 'Kraken upstream source: MotoSquid/PS5-Kraken-Jailbreak'
+            echo "Upstream commit: $upstream_sha"
+            echo 'Upstream HEN: AniketosHEN 2.1 port for PS5 14.00'
+            echo 'ELF bytes: 43385608'
+            echo 'ELF SHA256: 9649e776996b52f683e9529be6c2aadd2813a4659d31de5ad98b6b33867604ea'
+            echo 'ELF SHA1: 69f77b5a34a3fcfa4a99031ac3c578a04b923762'
+            echo 'Hardware validation on owner PS5: NOT PERFORMED'
+          } > kraken/UPSTREAM-HEN-INFO.txt
+      - name: Validate browser assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check kraken/src/main.js
+          node --check kraken/src/poc/payload.probe757.js
+          node --check kraken/src/poc/payload.probe1410.js
+          test -s kraken/index.html
+          test -s kraken/bootstrapper.elf
+      - name: Commit hash-verified upstream HEN binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add kraken/bootstrapper.elf kraken/UPSTREAM-HEN-INFO.txt
+          if git diff --cached --quiet; then
+            echo 'Already using latest pinned HEN binary'
+          else
+            git commit -m 'Upgrade Kraken standalone HEN bootstrapper to upstream 2.1 14.00 port'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
