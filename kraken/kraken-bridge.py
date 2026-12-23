@@ -132,19 +132,19 @@ def worker():
         persist_attempt()
         with lock:
             state["attempted"] = True
-        log("download", "Downloading and verifying official Kraken kstuff P3")
+        log("download", "Preflight: verify kstuff P3 and HEN archive before sending anything")
         p3 = download(P3_URL, P3_SIZE, P3_SHA)
+        packed = download(HEN_URL, HEN_ARCHIVE_SIZE, HEN_ARCHIVE_SHA)
+        elf = lzma.decompress(packed)
+        if len(elf) != HEN_ELF_SIZE or not elf.startswith(b"\x7fELF") or hashlib.sha256(elf).hexdigest() != HEN_ELF_SHA:
+            raise ValueError("HEN ELF size/signature/hash mismatch: no payload sent")
+        log("ready", "Both payloads verified. Starting the kstuff stage.")
         lines = send_elf(p3, "kstuff", 12)
         if not any("FPKG patch installed successfully" in x or "already loaded" in x for x in lines):
             log("uncertain", "No kstuff success marker. HEN was NOT sent. Do not retry in this boot.")
             return
         with lock:
             state["kstuff_ok"] = True
-        log("download", "kstuff marker received; downloading and verifying HEN bootstrapper")
-        packed = download(HEN_URL, HEN_ARCHIVE_SIZE, HEN_ARCHIVE_SHA)
-        elf = lzma.decompress(packed)
-        if len(elf) != HEN_ELF_SIZE or not elf.startswith(b"\x7fELF") or hashlib.sha256(elf).hexdigest() != HEN_ELF_SHA:
-            raise ValueError("HEN ELF size/signature/hash mismatch: nothing further sent")
         log("waiting_home", "Kstuff ready. PRESS PS TO RETURN HOME on the console; HEN sends when the browser stops polling.")
         deadline = time.monotonic() + 100
         while time.monotonic() < deadline:
