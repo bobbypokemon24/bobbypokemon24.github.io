@@ -39,6 +39,11 @@ jobs:
           assert 'inkjetLoadHenHost();' in main
           assert "window.location.assign(target);" not in main
           assert "if (tries < 20)" not in main
+          assert 'id="existing-jb-kstuff"' in html
+          assert 'id="existing-jb-hen"' in html
+          assert "function inkjetLocalPayloadStage(kind)" in main
+          assert "encodeURIComponent(source)" in main
+          assert "window.location.assign(target);" in main
           assert 'function inkjetStartJailbreak()' in main
           print('PASS: HEN host-bridge verification, duplicate prevention, and normal jailbreak code present')
           PY
