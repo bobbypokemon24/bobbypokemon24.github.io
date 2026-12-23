@@ -31,3 +31,13 @@ jobs:
           Path("/tmp/ps5-control-ui.js").write_text(js)
           PY
           node --check /tmp/ps5-control-ui.js
+      - name: Console-native JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path("ps5-control/console.html").read_text()
+          assert s.count("<script>") == 1 and s.count("</script>") == 1
+          js = s.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/ps5-console-ui.js").write_text(js)
+          PY
+          node --check /tmp/ps5-console-ui.js
