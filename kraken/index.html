@@ -142,6 +142,17 @@
         <p style="margin:8px 0"><strong>Never repeat kstuff or HEN in the same boot if it might already be running.</strong> A failed or timed-out transfer requires a new clean session before retrying. The experimental 14.00 chain can crash or cause data loss.</p>
         <button id="existing-jb-recheck" type="button" style="padding:10px 14px;border:1px solid #4d8a57;border-radius:6px;background:#1c3a24;color:#d8ffd9;font-weight:bold">Use host-assisted HEN</button>
         <p id="existing-jb-message" style="margin:8px 0 0" role="status" aria-live="polite">Host-assisted HEN needs an active Kraken host bridge; GitHub Pages itself cannot provide one.</p>
+        <div id="bridge-setup" style="border:1px solid #377a88;border-radius:6px;margin-top:12px;padding:12px">
+          <strong>Recommended: Kraken native TCP bridge (PS5 + Android)</strong>
+          <p style="margin:8px 0">This uses Kraken's actual TCP 9021 ELF protocol, rather than assuming an HTTP API exists on that port. It downloads and SHA-256 verifies kstuff P3 and AniketosHEN 2.1, then sends them in order. <strong>Keep Termux running on your phone.</strong></p>
+          <p style="margin:8px 0">In Termux after a <strong>full PS5 restart</strong>, start the bridge:</p>
+          <pre style="overflow-wrap:anywhere;white-space:pre-wrap;background:#121c22;padding:10px;border-radius:5px;color:#d9f6ff">pkg install -y python
+curl -fL https://bobbypokemon24.github.io/kraken/kraken-bridge.py -o kraken-bridge.py
+python kraken-bridge.py --ps5 192.168.1.42 --fresh-boot</pre>
+          <p style="margin:8px 0">After jailbreaking, open the address printed by Termux on the PS5 (for example <code>http://PHONE_IP:8765/</code>) and choose <strong>Load kstuff + HEN</strong>. When instructed, return to the PS5 Home screen. On later attempts, omit <code>--fresh-boot</code> unless you actually restarted the console.</p>
+          <p style="margin:8px 0"><a href="kraken-bridge.py" style="color:#7ee0ff">View bridge source</a> · <a href="https://github.com/MotoSquid/PS5-Kraken-Jailbreak" style="color:#7ee0ff">Kraken upstream</a></p>
+          <p style="margin:8px 0">This path still requires a live PS5 14.00 test. Verified transfer and HEN service checks are separate from browser navigation.</p>
+        </div>
         <div style="border-top:1px solid #5a5c62;margin-top:12px;padding-top:12px">
           <strong>PS5-only experimental localhost loader</strong>
           <p style="margin:8px 0">Use only when Kraken probe757 exposes HTTP URL-fetch at <code>127.0.0.1:9021</code>. Each button navigates to the loader; return to this page for the next stage. No on-page success verification is possible.</p>
