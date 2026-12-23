@@ -15,7 +15,7 @@ var h=results.hen.data,sh=results.shadow.data,o=results.orbit.data;var validShad
 state('hen',h?true:false,h?'HEN API responding · ShellUI '+String(h.shellui===undefined?'unknown':h.shellui):'Not verified · '+results.hen.error);
 state('shadow',validShadow?true:null,validShadow?'ShadowMount+ '+(sh.shadowmount_version||'')+' · API v1 detected':'ShadowMount+ version check unavailable');
 state('orbit',o?o.stateHealthy!==false:false,o?'Orbit '+(o.version||'unknown')+' · '+(o.launcherError||'service responding'):'Not verified · '+results.orbit.error);
-E('scanBtn').disabled=!(bridge&&validShadow);E('repairBtn').disabled=!(bridge&&validShadow&&Array.isArray(sh.capabilities)&&sh.capabilities.includes('add_manual_source'));E('scanStatus').textContent=bridge?(validShadow?'Rescan available; click to confirm.':'Rescan unavailable until ShadowMount+ v1 API is verified.'):'Rescan requires the local Android bridge on 127.0.0.1.';E('raw').textContent=JSON.stringify(results,null,2);
+E('scanBtn').disabled=!(bridge&&validShadow&&Array.isArray(sh.capabilities)&&sh.capabilities.includes('rescan'));E('repairBtn').disabled=!(bridge&&validShadow&&Array.isArray(sh.capabilities)&&sh.capabilities.includes('add_manual_source'));E('scanStatus').textContent=bridge?(validShadow?'Rescan available; click to confirm.':'Rescan unavailable until ShadowMount+ v1 API is verified.'):'Rescan requires the local Android bridge on 127.0.0.1.';E('raw').textContent=JSON.stringify(results,null,2);
 E('diagnosis').textContent=o&&o.launcherStatus==='error'?('Orbit title registration: '+o.launcherError):'The status checks are read-only. A running payload does not guarantee installed patches or mounted games.';
 }
 function item(msg,url,label){var li=document.createElement('li');li.textContent=msg;if(url){var a=document.createElement('a');a.className='action';a.textContent=label||'Open tool';a.href=url;a.target='_blank';a.rel='noopener';li.appendChild(a)}E('steps').appendChild(li)}
@@ -50,7 +50,7 @@ if(!deep.orbitImage){item('Orbit Store native image was not verified in /data/ho
 if(!deep.kp){item('kstuff P3 patch success is not yet verified. Check the log; do not blindly restart it.','http://'+ip+':5055/#/files/data','Open log')}
 if(!deep.settings){item('ShadowMountPlus install_all is not confirmed as enabled. Inspect Settings or config.ini before attempting title registration.','http://'+ip+':10101/','Open ShadowMount+ settings')}
 if(!deep.hooks){item('ShadowMountPlus launch/sandbox/install hooks not confirmed in recent log. Inspect its debug.log.','http://'+ip+':5055/#/files/data','Open file manager')}
-if(!results.shadow.data){item('ShadowMount+ health endpoint is not confirmed on this build. Use its web UI to verify Library and Settings.', 'http://'+ip+':10101/','Open ShadowMount+')}
+if(!results.shadow.data){item('ShadowMount+ API version could not be verified on this build. Use its web UI to verify Library and Settings.', 'http://'+ip+':10101/','Open ShadowMount+')}
 E('summary').textContent=ready+' working signal(s) detected; '+unknown+' unknown. Already-running components will be skipped. Follow only the remaining items below.'}
 async function repairOrbit(){
 if(!bridge||E('repairBtn').disabled)return;
@@ -67,7 +67,7 @@ E('scanBtn').disabled=true;E('scanStatus').textContent='Requesting a rescan…';
 try{var response=await fetch('/api/actions/rescan',{method:'POST',headers:{'X-PS5-Control-Confirm':'rescan','X-PS5-IP':ip,'Content-Type':'text/plain'},body:''});
 var data=await response.json();if(!response.ok)throw Error(data.error||'HTTP '+response.status);
 E('scanStatus').textContent=data.message||'Rescan requested';await oneTap();
-}catch(err){E('scanStatus').textContent='Rescan not confirmed: '+err.message;}finally{E('scanBtn').disabled=!(bridge&&results.shadow&&results.shadow.data&&results.shadow.data.api_version===1)}}
+}catch(err){E('scanStatus').textContent='Rescan not confirmed: '+err.message;}finally{E('scanBtn').disabled=!(bridge&&results.shadow&&results.shadow.data&&results.shadow.data.api_version===1&&Array.isArray(results.shadow.data.capabilities)&&results.shadow.data.capabilities.includes('rescan'))}}
 async function oneTap(){if(busy)return;busy=true;E('smart').disabled=true;E('summary').textContent='Checking HEN, saved payloads, ShadowMountPlus and Orbit Store…';try{await poll();buildPlan()}finally{busy=false;E('smart').disabled=false}}
 async function check(){await oneTap()}
 function copyReport(){var text=JSON.stringify({ps5:ip,checkedAt:new Date().toISOString(),results:results},null,2);if(navigator.clipboard)navigator.clipboard.writeText(text).then(function(){alert('Copied')},function(){prompt('Copy',text)});else prompt('Copy',text)}
