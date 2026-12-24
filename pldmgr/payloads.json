@@ -1,0 +1,44 @@
+{
+  "name": "Kraken PS5 14.00 - Curated Payloads",
+  "payloads": [
+    {
+      "id": "kraken1400-kstuff-p3",
+      "name": "Kraken kstuff P3 - PS5 14.00",
+      "filename": "kstuff-ng-14.00-notf-fpkgp2-p3.elf",
+      "url": "https://raw.githubusercontent.com/MotoSquid/PS5-Kraken-Jailbreak/c61f6c5daa5bfc9ac80698b41afa15e2d5977fde/artifacts/kstuff/kstuff-ng-14.00-notf-fpkgp2-p3.elf",
+      "description": "Firmware 14.00 only. Kernel FPKG patch; load at most once per boot. Do not use if kstuff is already active. Do not load builds targeting 14.10 or 14.23.",
+      "version": "P3-14.00",
+      "category": "PS5 14.00 - Core (manual)",
+      "checksum": "86ef057dfb1bbd787b0c8e8e9d388bb48a9a5ed6f142172c64031a5ba8cdd0d5",
+      "author": "MotoSquid / kstuff-ng contributors",
+      "source": "https://github.com/MotoSquid/PS5-Kraken-Jailbreak",
+      "details_url": "https://github.com/MotoSquid/PS5-Kraken-Jailbreak/blob/main/artifacts/kstuff/README.md"
+    },
+    {
+      "id": "kraken1400-aniketoshen-21",
+      "name": "AniketosHEN 2.1 bootstrapper - PS5 14.00",
+      "filename": "bootstrapper.elf",
+      "url": "https://bobbypokemon24.github.io/kraken/bootstrapper.elf",
+      "description": "Kraken site-tested AniketosHEN 2.1 bootstrapper for PS5 14.00. Requires successful kstuff stage. Do not load twice in one boot or use after an uncertain HEN startup.",
+      "version": "2.1-14.00",
+      "category": "PS5 14.00 - Core (manual)",
+      "checksum": "9649e776996b52f683e9529be6c2aadd2813a4659d31de5ad98b6b33867604ea",
+      "author": "AniketosHEN / MotoSquid port",
+      "source": "https://github.com/MotoSquid/PS5-Kraken-Jailbreak",
+      "details_url": "https://github.com/bobbypokemon24/bobbypokemon24.github.io/blob/main/kraken/UPSTREAM-HEN-INFO.txt"
+    },
+    {
+      "id": "kraken1400-shadowmount-17b13",
+      "name": "ShadowMountPlus 1.7beta13 - PS5 14.00",
+      "filename": "shadowmountplus.elf",
+      "url": "https://raw.githubusercontent.com/MotoSquid/PS5-Kraken-Jailbreak/30b8aea5ea7f9924d742510f961d4a032814cf01/artifacts/shadowmountplus/shadowmountplus.elf",
+      "description": "PS5 firmware 14.00 retail-profile fallback build. Use only when ShadowMountPlus is not already running. Existing web UI on port 10101 means it may already be active; avoid stacking another instance.",
+      "version": "1.7beta13-14.00",
+      "category": "PS5 14.00 - Tools (manual)",
+      "checksum": "c86272e42c3a8f1e4f2017bd17fea3b6dc7c446e856afb3a4e4a76d31924f9cd",
+      "author": "drakmor / MotoSquid 14.00 patch",
+      "source": "https://github.com/MotoSquid/PS5-Kraken-Jailbreak",
+      "details_url": "https://github.com/MotoSquid/PS5-Kraken-Jailbreak/blob/main/artifacts/shadowmountplus/README.md"
+    }
+  ]
+}
