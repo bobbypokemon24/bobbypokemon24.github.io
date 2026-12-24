@@ -28,3 +28,19 @@ The AniketosHEN entry uses the already-deployed, user-tested `kraken/bootstrappe
 Source syntax and safety documentation: https://github.com/itsPLK/ps5-payload-manager/blob/main/CUSTOM_REPOSITORIES.md
 
 For maintenance, edit `pldmgr/payloads.json`. Keep URLs pinned, update SHA-256 for any new binary, and never silently substitute a 14.23 ELF into the 14.00 catalog.
+
+## Additional utilities (added December 23, 2026)
+
+| Payload | Intended use | Firmware qualification |
+|---|---|---|
+| ftpsrv v0.23 | PS5 file-transfer server, port 2121 | General PS5 build; 14.00 not specifically tested; skip if HEN FTP is active |
+| BFpilot v0.5.1 | Browser-based file manager | Author-tested on 11.6; **14.00 unverified** |
+| Cooling & System Center v2.17.1 | Diagnostics, sensors, storage and cooling dashboard | Author documents SDK support for 1.00–14.40, but hardware-tested on 12.00 |
+| ps5-hwinfo 0.1 | Read-only telemetry to ELF loader output | General PS5 build; **14.00 unverified** |
+| klogsrv v0.9 | Kernel log stream on port 3232 | General PS5 build; **14.00 unverified** |
+
+The extra utilities are downloadable, checksum-verified *candidates*; a manifest hash does not prove firmware compatibility. They have deliberately separate compatibility categories. Start with non-destructive diagnostics; don't enable autoload for firmware-unverified utilities or replace the HEN's existing FTP service.
+
+**Avoid parallel mount daemons** (Kraken Mount vs ShadowMount+) and do not re-run kstuff/HEN or ShadowMount+ when already loaded. Read the upstream README before using functions that alter mounts, fan speed or filesystem permissions.
+
+Download failures can be caused by custom jailbreak DNS blocking GitHub. Switch to working standard DNS after starting the jailbreak if the console can no longer reach its hosting domains.
