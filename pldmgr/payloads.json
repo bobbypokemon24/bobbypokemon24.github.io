@@ -39,6 +39,76 @@
       "author": "drakmor / MotoSquid 14.00 patch",
       "source": "https://github.com/MotoSquid/PS5-Kraken-Jailbreak",
       "details_url": "https://github.com/MotoSquid/PS5-Kraken-Jailbreak/blob/main/artifacts/shadowmountplus/README.md"
+    },
+    {
+      "id": "ftpsrv-ps5-v023",
+      "name": "FTP Server (ftpsrv) v0.23",
+      "filename": "ftpsrv-ps5.elf",
+      "url": "https://github.com/ps5-payload-dev/ftpsrv/releases/download/v0.23/ftpsrv-ps5.elf",
+      "description": "PS5 FTP service on TCP 2121 for transferring homebrew files. General PS5 release; firmware 14.00 has not been validated for this catalog. Do NOT launch when HEN FTP or another ftpsrv is already running.",
+      "version": "0.23",
+      "last_update": "2026-08-02",
+      "category": "Utilities - Networking (manual)",
+      "checksum": "93a20d6279e41af4a3d7c5d19edfa7954711a30e6dee921f7a33f3e447ef2ab9",
+      "author": "ps5-payload-dev",
+      "source": "https://github.com/ps5-payload-dev/ftpsrv",
+      "details_url": "https://github.com/ps5-payload-dev/ftpsrv#readme"
+    },
+    {
+      "id": "bfpilot-v051",
+      "name": "BFpilot Web File Manager v0.5.1",
+      "filename": "bfpilot.elf",
+      "url": "https://github.com/ItsBlurf/BFpilot/releases/download/v0.5.1/bfpilot.elf",
+      "description": "Browser-based PS5 file manager for internal and removable storage. Official release tested on firmware 11.6; compatibility with 14.00 is UNVERIFIED. Avoid recursive permission changes, destructive operations and autostart until tested.",
+      "version": "0.5.1",
+      "last_update": "2026-12-21",
+      "category": "Utilities - File Management (14.00 unverified)",
+      "checksum": "5056adf7ee1a1d3b8d46aefec8ba660e63616b2ce6d9cae8fb5dceaca40a3b56",
+      "author": "ItsBlurf",
+      "source": "https://github.com/ItsBlurf/BFpilot",
+      "details_url": "https://github.com/ItsBlurf/BFpilot#readme"
+    },
+    {
+      "id": "cooling-center-v2171",
+      "name": "PS5 Cooling & System Center v2.17.1",
+      "filename": "PS5_Cooling_System_Center_v2.17.1.elf",
+      "url": "https://github.com/strongt1me/ps5-cooling-system-center-pro/releases/download/v2.17.1/PS5_Cooling_System_Center_v2.17.1.elf",
+      "description": "System status, temperatures, storage tools and browser UI. Author documents firmware 1.00-14.40 SDK compatibility, including 14.00, but physical tests listed firmware 12.00; exact setup UNVERIFIED. Keep default fan settings; don't start embedded Kraken Mount while separately running ShadowMountPlus without reviewing documented coexistence.",
+      "version": "2.17.1",
+      "last_update": "2026-12-23",
+      "category": "Utilities - Diagnostics (14.00 supported by SDK)",
+      "checksum": "bfd8126a4b215136d3d9455529e1a40581daf345b02c1e6004919fa5f8a5d760",
+      "author": "strongt1me",
+      "source": "https://github.com/strongt1me/ps5-cooling-system-center-pro",
+      "details_url": "https://github.com/strongt1me/ps5-cooling-system-center-pro#readme"
+    },
+    {
+      "id": "hwinfo-sysinfo-01",
+      "name": "PS5 Hardware Info (read-only sysinfo) 0.1",
+      "filename": "hwinfo_sysinfo.elf",
+      "url": "https://github.com/drakmor/ps5-hwinfo/releases/download/0.1/hwinfo_sysinfo.elf",
+      "description": "Reports firmware, temperatures, clocks and other diagnostic readings to ELF loader stdout. Intended read-only diagnostics; 14.00 hardware compatibility not independently verified. Run only if your loader exposes output.",
+      "version": "0.1",
+      "last_update": "2026-06-01",
+      "category": "Utilities - Diagnostics (14.00 unverified)",
+      "checksum": "ad5014112dec619779619d0ea01a984b3c8267fed682eca5687f34c9eade51cb",
+      "author": "drakmor",
+      "source": "https://github.com/drakmor/ps5-hwinfo",
+      "details_url": "https://github.com/drakmor/ps5-hwinfo#readme"
+    },
+    {
+      "id": "klogsrv-ps5-v09",
+      "name": "Kernel Log Server v0.9",
+      "filename": "klogsrv-ps5.elf",
+      "url": "https://github.com/ps5-payload-dev/klogsrv/releases/download/v0.9/klogsrv-ps5.elf",
+      "description": "Streams kernel log to TCP port 3232 for debugging. General PS5 release; firmware 14.00 not explicitly tested in source documentation. Avoid if HEN already exposes a competing kernel log service.",
+      "version": "0.9",
+      "last_update": "2026-08-02",
+      "category": "Utilities - Diagnostics (14.00 unverified)",
+      "checksum": "e828ec144231f81547cb58bc7d2c396fa984be0c2295f31364b58017816dcceb",
+      "author": "ps5-payload-dev",
+      "source": "https://github.com/ps5-payload-dev/klogsrv",
+      "details_url": "https://github.com/ps5-payload-dev/klogsrv#readme"
     }
   ]
 }
